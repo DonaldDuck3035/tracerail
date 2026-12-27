@@ -11,7 +11,7 @@ import {
   Webhook,
   Zap,
 } from "lucide-react";
-import { Eyebrow, PillTabs, StatusPill } from "@/components/cf/primitives";
+import { PillTabs, StatusPill } from "@/components/cf/primitives";
 import { cn } from "@/lib/utils";
 
 type CompareMode = "manual" | "tracerail";
@@ -80,7 +80,6 @@ interface CodeBinding {
   id: CodeTabId;
   fileName: string;
   title: string;
-  eyebrow: string;
   desc: string;
   meta: string;
   code: string;
@@ -91,7 +90,6 @@ const CODE_BINDINGS: CodeBinding[] = [
     id: "passport",
     fileName: "passport.jsonld",
     title: "EU ESPR 2027 JSON-LD Output",
-    eyebrow: "Public Passport Binding",
     desc: "Machine-readable passport linked to every garment QR code so EU retail customs systems can verify origin and certs automatically.",
     meta: "Schema v2027.1 · W3C Verifiable JSON-LD",
     code: `{
@@ -123,7 +121,6 @@ const CODE_BINDINGS: CodeBinding[] = [
     id: "schema",
     fileName: "schema.ts",
     title: "Strict Tenant & Cert Types",
-    eyebrow: "RLS Vault Binding",
     desc: "Every supplier, style order, certificate, and audit event is typed strictly and filtered by orgId inside the row-level database wrapper.",
     meta: "TypeScript Strict · Zero any",
     code: `export interface CertificateDoc {
@@ -145,7 +142,6 @@ const CODE_BINDINGS: CodeBinding[] = [
     id: "webhook",
     fileName: "webhook.ts",
     title: "HMAC-SHA256 Webhook Verification",
-    eyebrow: "Billing & ERP Relay",
     desc: "Payment events and ERP sync triggers are signed with timestamped HMAC-SHA256 headers, protected against replay and duplicate retries.",
     meta: "Timing-Safe Compare · 10-Min Replay Window",
     code: `import crypto from "crypto";
@@ -336,14 +332,13 @@ export function PlatformCodeWorkbench() {
                 />
               )}
               <div className="flex items-center justify-between gap-2">
-                <Eyebrow accent={isActive}>{binding.eyebrow}</Eyebrow>
+                <h3 className="text-lg font-medium tracking-[-0.015em] text-[var(--fg-200)]">
+                  {binding.title}
+                </h3>
                 <span className="font-mono text-[11px] text-[var(--fg-300)]">
                   {binding.fileName}
                 </span>
               </div>
-              <h3 className="mt-2.5 text-lg font-medium tracking-[-0.015em] text-[var(--fg-200)]">
-                {binding.title}
-              </h3>
               <p className="mt-1.5 text-sm leading-relaxed text-[var(--fg-300)]">
                 {binding.desc}
               </p>
@@ -360,10 +355,7 @@ export function SecurityControlsGrid() {
     <div className="grid grid-cols-1 lg:grid-cols-2 border border-dashed border-[var(--border-100)] rounded-sm divide-y lg:divide-y-0 lg:divide-x divide-dashed divide-[var(--border-100)] bg-[var(--bg-100)]">
       <div className="p-7 sm:p-9">
         <div className="flex items-center justify-between gap-3">
-          <div className="inline-flex items-center gap-2">
-            <Lock className="h-4 w-4 text-[var(--accent-100)]" />
-            <Eyebrow accent>8 Controls · Application &amp; Auth</Eyebrow>
-          </div>
+          <Lock className="h-4 w-4 text-[var(--accent-100)]" />
           <StatusPill tone="success">Enforced</StatusPill>
         </div>
         <h3 className="mt-3 text-xl font-medium tracking-[-0.02em] text-[var(--fg-200)]">
@@ -386,10 +378,7 @@ export function SecurityControlsGrid() {
 
       <div className="p-7 sm:p-9">
         <div className="flex items-center justify-between gap-3">
-          <div className="inline-flex items-center gap-2">
-            <ShieldCheck className="h-4 w-4 text-[var(--accent-100)]" />
-            <Eyebrow accent>8 Controls · Data &amp; Webhooks</Eyebrow>
-          </div>
+          <ShieldCheck className="h-4 w-4 text-[var(--accent-100)]" />
           <StatusPill tone="success">Enforced</StatusPill>
         </div>
         <h3 className="mt-3 text-xl font-medium tracking-[-0.02em] text-[var(--fg-200)]">

@@ -93,8 +93,9 @@ Reserved for architecture diagrams, status indicators, logs, and bindings—neve
 | **H6 (Compact Heading)** | `1.125rem` (18px) | `1.125rem` (18px) | `1.2` | `-0.025em` | `500` |
 | **Body (`p`)** | `1rem` (16px) | `1rem–1.125rem` (16–18px) | `1.45` (tight `1.2` hero) | `-0.0025em` | `400` |
 | **Small / UI Base** | `0.875rem` (14px) | `0.875rem` (14px) | `1.25` | `-0.01em` | `400–500` |
-| **Eyebrow / Micro Label** | `0.6875rem` (11px) | `0.75rem` (12px) | `1.2` | `0.08em` | `500` (uppercase mono) |
 | **Code / CLI** | `0.85em` | `0.85em` | `1.35` | `0` | `500` |
+
+> **No Eyebrow / Kicker Subheadings:** Do **not** place ALL-CAPS monospace eyebrows, kicker labels, or decorative badge pills above headlines, hero titles, or section cards. Headlines must stand cleanly on their own without filler subheading tags above them.
 
 ---
 

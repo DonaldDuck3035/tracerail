@@ -6,7 +6,6 @@ import { SiteFooter, SiteHeader } from "@/components/cf/site-chrome";
 import {
   CfButton,
   CfLinkButton,
-  Eyebrow,
   GuideRail,
 } from "@/components/cf/primitives";
 
@@ -30,12 +29,7 @@ export default function AppError({
             <div className="mx-auto inline-flex h-12 w-12 items-center justify-center rounded-sm border border-red-500/35 bg-red-500/10 text-red-500">
               <AlertTriangle className="h-5 w-5" />
             </div>
-            <div className="mt-5">
-              <Eyebrow className="justify-center text-red-500">
-                HTTP 500 · Runtime Exception
-              </Eyebrow>
-            </div>
-            <h1 className="mt-3 text-[28px] sm:text-[40px] font-medium leading-[1.05] tracking-[-0.025em] text-[var(--fg-200)]">
+            <h1 className="mt-5 text-[28px] sm:text-[40px] font-medium leading-[1.05] tracking-[-0.025em] text-[var(--fg-200)]">
               Something interrupted this request.
             </h1>
             <p className="mx-auto mt-4 max-w-[500px] text-sm sm:text-base leading-relaxed text-[var(--fg-300)]">

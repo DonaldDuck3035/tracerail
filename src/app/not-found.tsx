@@ -2,7 +2,7 @@ import React from "react";
 import Link from "next/link";
 import { ArrowLeft, Compass, FileCheck2, UploadCloud } from "lucide-react";
 import { SiteFooter, SiteHeader } from "@/components/cf/site-chrome";
-import { CfLinkButton, Eyebrow, GuideRail, HalftoneBand } from "@/components/cf/primitives";
+import { CfLinkButton, GuideRail, HalftoneBand } from "@/components/cf/primitives";
 
 export default function NotFound() {
   return (
@@ -11,11 +11,7 @@ export default function NotFound() {
       <main className="flex-1 py-8 sm:py-12">
         <GuideRail topSeam bottomSeam innerClassName="px-6 py-16 sm:px-12 sm:py-24">
           <div className="mx-auto max-w-[680px] text-center">
-            <Eyebrow accent className="justify-center">
-              <span className="h-1.5 w-1.5 rounded-full bg-[var(--accent-100)]" />
-              HTTP 404 · Route Not Found
-            </Eyebrow>
-            <div className="mt-5 font-mono text-[64px] sm:text-[96px] font-medium leading-none tracking-[-0.04em] text-[var(--fg-200)] tabular-nums">
+            <div className="font-mono text-[64px] sm:text-[96px] font-medium leading-none tracking-[-0.04em] text-[var(--fg-200)] tabular-nums">
               404
             </div>
             <h1 className="mt-4 text-[28px] sm:text-[40px] font-medium leading-[1.05] tracking-[-0.025em] text-[var(--fg-200)]">

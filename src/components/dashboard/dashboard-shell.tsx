@@ -205,7 +205,7 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
       <nav aria-label="Dashboard navigation" className="flex-1 overflow-y-auto px-3 py-4 space-y-6">
         {NAV_GROUPS.map((group) => (
           <div key={group.label}>
-            <p className="mb-2 px-2.5 font-mono text-[10px] font-medium uppercase tracking-[0.08em] text-[var(--fg-300)]">
+            <p className="mb-2 px-2.5 text-xs font-medium text-[var(--fg-300)]">
               {group.label}
             </p>
             <ul className="space-y-0.5">
@@ -256,7 +256,7 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
 
         {/* Quick public portals */}
         <div>
-          <p className="mb-2 px-2.5 font-mono text-[10px] font-medium uppercase tracking-[0.08em] text-[var(--fg-300)]">
+          <p className="mb-2 px-2.5 text-xs font-medium text-[var(--fg-300)]">
             Live Portals
           </p>
           <ul className="space-y-0.5">

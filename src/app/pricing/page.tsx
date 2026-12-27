@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import React from "react";
 import { ArrowRight } from "lucide-react";
 import { SiteFooter, SiteHeader } from "@/components/cf/site-chrome";
-import { CfLinkButton, Eyebrow, GuideRail, HalftoneBand } from "@/components/cf/primitives";
+import { CfLinkButton, GuideRail, HalftoneBand } from "@/components/cf/primitives";
 import { PricingClient } from "@/components/marketing/pricing-client";
 
 export const metadata: Metadata = {
@@ -19,8 +19,7 @@ export default function PricingPage() {
       <main className="flex-1">
         <GuideRail topSeam={false} bottomSeam innerClassName="px-6 sm:px-10 py-14 sm:py-20">
           <div className="max-w-[780px]">
-            <Eyebrow accent>Pricing · USD &amp; BDT</Eyebrow>
-            <h1 className="mt-3 text-[2.5rem] sm:text-[3.75rem] font-medium leading-[0.99] tracking-[-0.03em] text-[var(--fg-200)]">
+            <h1 className="text-[2.5rem] sm:text-[3.75rem] font-medium leading-[0.99] tracking-[-0.03em] text-[var(--fg-200)]">
               Scale predictably
             </h1>
             <p className="mt-4 text-base sm:text-[1.125rem] leading-[1.45] text-[var(--fg-300)]">

@@ -3,7 +3,7 @@
 import React, { useState } from "react";
 import Link from "next/link";
 import { ArrowUpRight, Check, ChevronDown, Minus } from "lucide-react";
-import { CfButton, CfLinkButton, Eyebrow, PillTabs, StatusPill } from "@/components/cf/primitives";
+import { CfButton, CfLinkButton, PillTabs, StatusPill } from "@/components/cf/primitives";
 import { cn, formatCurrency } from "@/lib/utils";
 
 type PricingCategory = "exporters" | "buying_houses" | "enterprise";
@@ -331,8 +331,7 @@ export function PricingClient() {
       <div className="space-y-6">
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-dashed border-[var(--border-100)] pb-5">
           <div>
-            <Eyebrow accent>Feature Breakdown</Eyebrow>
-            <h2 className="mt-2 text-2xl sm:text-3xl font-medium tracking-[-0.025em] text-[var(--fg-200)]">
+            <h2 className="text-2xl sm:text-3xl font-medium tracking-[-0.025em] text-[var(--fg-200)]">
               Compare all features
             </h2>
           </div>
@@ -370,7 +369,7 @@ export function PricingClient() {
                   <div className="overflow-x-auto border-t border-[var(--border-100)]">
                     <table className="w-full min-w-[680px] text-left text-sm">
                       <thead>
-                        <tr className="border-b border-dashed border-[var(--border-100)] font-mono text-[11px] uppercase tracking-[0.06em] text-[var(--fg-300)]">
+                        <tr className="border-b border-dashed border-[var(--border-100)] text-xs font-medium text-[var(--fg-300)]">
                           <th className="px-6 py-3 font-medium w-[40%]">Capability</th>
                           <th className="px-4 py-3 font-medium text-center">Pilot</th>
                           <th className="px-4 py-3 font-medium text-center text-[var(--accent-100)]">
@@ -423,8 +422,7 @@ export function PricingClient() {
       {/* Flat 3-column divider-separated Add-Ons grid */}
       <div className="space-y-6">
         <div>
-          <Eyebrow accent>Optional Modules</Eyebrow>
-          <h2 className="mt-2 text-2xl sm:text-3xl font-medium tracking-[-0.025em] text-[var(--fg-200)]">
+          <h2 className="text-2xl sm:text-3xl font-medium tracking-[-0.025em] text-[var(--fg-200)]">
             Add-ons built for Bangladesh export ops
           </h2>
           <p className="mt-2 text-sm text-[var(--fg-300)] max-w-2xl">

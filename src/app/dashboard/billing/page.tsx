@@ -252,7 +252,7 @@ export default function BillingPage() {
               return (
                 <SectionPanel key={m.label} bodyClassName="p-5 space-y-3">
                   <div className="flex items-center justify-between">
-                    <span className="font-mono text-[11px] uppercase tracking-[0.06em] text-[var(--fg-300)]">
+                    <span className="text-xs font-medium text-[var(--fg-300)]">
                       {m.label}
                     </span>
                     <span className="font-mono text-xs text-[var(--fg-200)] tabular-nums">
@@ -379,7 +379,7 @@ export default function BillingPage() {
               </div>
 
               <div className="mt-5 space-y-2">
-                <p className="font-mono text-[10px] font-medium uppercase tracking-[0.08em] text-[var(--fg-300)]">
+                <p className="text-xs font-medium text-[var(--fg-300)]">
                   Live Webhook Delivery Log
                 </p>
                 {!billing || billing.webhookEvents.length === 0 ? (
@@ -441,7 +441,7 @@ export default function BillingPage() {
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-xs">
-                  <thead className="border-b border-dashed border-[var(--border-100)] bg-[var(--bg-200)] font-mono text-[10px] uppercase tracking-[0.06em] text-[var(--fg-300)]">
+                  <thead className="border-b border-dashed border-[var(--border-100)] bg-[var(--bg-200)] text-xs font-medium text-[var(--fg-300)]">
                     <tr>
                       <th className="px-5 py-3 font-medium">Invoice #</th>
                       <th className="px-4 py-3 font-medium">Plan</th>

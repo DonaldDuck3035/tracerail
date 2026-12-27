@@ -5,9 +5,7 @@ import {
   ArrowUpRight,
   CheckCircle2,
   FileCheck2,
-  Globe,
   Lock,
-  MessageSquare,
   QrCode,
   ShieldCheck,
   Smartphone,
@@ -15,7 +13,6 @@ import {
 import { SiteFooter, SiteHeader } from "@/components/cf/site-chrome";
 import {
   CfLinkButton,
-  Eyebrow,
   GuideRail,
   HalftoneBand,
   StatusPill,
@@ -39,21 +36,18 @@ const STANDARDS_MARQUEE = [
 const FEATURE_STRIP = [
   {
     icon: Smartphone,
-    eyebrow: "Sub-Tier Capture",
     title: "Zero-login supplier upload",
     body: "Dyeing, washing, and trim units open a Bangla or English link straight from WhatsApp—no passwords, no training, no app downloads.",
     meta: "Avg upload time: 40 sec",
   },
   {
     icon: ShieldCheck,
-    eyebrow: "Shipment Firewall",
     title: "Instant expiry & block radar",
     body: "Every GOTS, GRS, and ISO-14001 certificate is tracked automatically so expired paperwork never freezes your container in Rotterdam.",
     meta: "30-day WhatsApp auto-chase",
   },
   {
     icon: QrCode,
-    eyebrow: "Customs & Buyer Proof",
     title: "EU ESPR 2027 ready",
     body: "Turn scattered factory PDFs into one tamper-evident QR passport and ESPR JSON-LD dossier that H&M and EU auditors verify in seconds.",
     meta: "SHA-256 chain of custody",
@@ -70,12 +64,7 @@ export default function HomePage() {
         <GuideRail topSeam={false} bottomSeam innerClassName="px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
           <div className="cf-orange-banner rounded-2xl px-6 sm:px-12 py-16 sm:py-24 text-center">
             <div className="relative z-10 mx-auto max-w-[1040px]">
-              <div className="inline-flex items-center gap-2 rounded-full border border-[#fffbf5]/35 bg-[#151414]/20 px-3.5 py-1 font-mono text-[11px] font-medium uppercase tracking-[0.08em] text-[#fffbf5] backdrop-blur-sm">
-                <span className="h-1.5 w-1.5 rounded-full bg-[#fffbf5]" />
-                EU ESPR 2027 Ready · Built for Bangladesh RMG
-              </div>
-
-              <h1 className="mt-7 text-[2.5rem] sm:text-[3.5rem] lg:text-[4.15rem] font-medium leading-[0.99] tracking-[-0.03em] text-[#fffbf5]">
+              <h1 className="text-[2.5rem] sm:text-[3.5rem] lg:text-[4.15rem] font-medium leading-[0.99] tracking-[-0.03em] text-[#fffbf5]">
                 Every EU Digital Product Passport your factory needs—collected over WhatsApp.
               </h1>
 
@@ -100,45 +89,19 @@ export default function HomePage() {
                   <ArrowUpRight className="h-4 w-4" />
                 </CfLinkButton>
               </div>
-
-              <div className="mt-10 flex flex-wrap items-center justify-center gap-x-6 gap-y-2 font-mono text-[11px] uppercase tracking-[0.08em] text-[#fffbf5]/80">
-                <span>No credit card</span>
-                <span>·</span>
-                <span>1-click demo workspace</span>
-                <span>·</span>
-                <span>Bangla &amp; English supplier portal</span>
-              </div>
             </div>
           </div>
         </GuideRail>
 
         {/* REGION FEATURE STRIP: Hairline-divided 3 columns */}
         <GuideRail topSeam={false} bottomSeam>
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-dashed border-[var(--border-100)] px-6 sm:px-10 py-4 bg-[var(--bg-200)]">
-            <Eyebrow accent>
-              <Globe className="h-3.5 w-3.5" />
-              Region: Gazipur → Rotterdam
-            </Eyebrow>
-            <div className="flex items-center gap-3 font-mono text-[11px] text-[var(--fg-300)] tabular-nums">
-              <span className="inline-flex items-center gap-1.5 text-emerald-500">
-                <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-                Live EU DPP Pipeline
-              </span>
-              <span className="hidden sm:inline">·</span>
-              <span className="hidden sm:inline">Chattogram Port Clearance Ready</span>
-            </div>
-          </div>
-
           <div className="grid grid-cols-1 md:grid-cols-3 divide-y md:divide-y-0 md:divide-x divide-dashed divide-[var(--border-100)]">
             {FEATURE_STRIP.map((feat) => {
               const Icon = feat.icon;
               return (
                 <div key={feat.title} className="p-6 sm:p-8 flex flex-col justify-between gap-6">
                   <div>
-                    <div className="flex items-center justify-between">
-                      <Eyebrow>{feat.eyebrow}</Eyebrow>
-                      <Icon className="h-4 w-4 text-[var(--accent-100)]" />
-                    </div>
+                    <Icon className="h-4 w-4 text-[var(--accent-100)]" />
                     <h2 className="mt-4 text-xl font-medium tracking-[-0.02em] text-[var(--fg-200)]">
                       {feat.title}
                     </h2>
@@ -162,8 +125,7 @@ export default function HomePage() {
           <div className="mx-auto max-w-[980px]">
             <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-8">
               <div>
-                <Eyebrow accent>Customer Proof</Eyebrow>
-                <h2 className="mt-2 text-3xl sm:text-4xl font-medium tracking-[-0.025em] text-[var(--fg-200)]">
+                <h2 className="text-3xl sm:text-4xl font-medium tracking-[-0.025em] text-[var(--fg-200)]">
                   Built for compliance teams chasing 40+ mills.
                 </h2>
               </div>
@@ -211,8 +173,8 @@ export default function HomePage() {
 
                   <div className="lg:col-span-4 p-7 sm:p-8 bg-[var(--bg-200)] flex flex-col justify-center space-y-6">
                     <div>
-                      <div className="font-mono text-[11px] uppercase tracking-[0.08em] text-[var(--fg-300)]">
-                        Audit Prep Time
+                      <div className="text-xs font-medium text-[var(--fg-300)]">
+                        Audit prep time
                       </div>
                       <div className="mt-1 text-4xl font-medium tracking-[-0.03em] text-[var(--fg-200)] tabular-nums">
                         3 days
@@ -220,8 +182,8 @@ export default function HomePage() {
                       <div className="text-xs text-[var(--fg-300)]">Down from 28 days manual</div>
                     </div>
                     <div className="border-t border-dashed border-[var(--border-100)] pt-5">
-                      <div className="font-mono text-[11px] uppercase tracking-[0.08em] text-[var(--fg-300)]">
-                        Sub-Tier Response Rate
+                      <div className="text-xs font-medium text-[var(--fg-300)]">
+                        Sub-tier response rate
                       </div>
                       <div className="mt-1 text-4xl font-medium tracking-[-0.03em] text-[var(--accent-100)] tabular-nums">
                         92%
@@ -240,8 +202,7 @@ export default function HomePage() {
         {/* INTERACTIVE 4-STAGE PIPELINE */}
         <GuideRail topSeam bottomSeam innerClassName="px-6 sm:px-10 py-14 sm:py-20">
           <div className="max-w-[760px] mb-10">
-            <Eyebrow accent>How It Works</Eyebrow>
-            <h2 className="mt-2.5 text-3xl sm:text-[2.75rem] font-medium leading-[1.02] tracking-[-0.025em] text-[var(--fg-200)]">
+            <h2 className="text-3xl sm:text-[2.75rem] font-medium leading-[1.02] tracking-[-0.025em] text-[var(--fg-200)]">
               From a blurry WhatsApp photo to a verified EU passport.
             </h2>
             <p className="mt-3 text-base leading-relaxed text-[var(--fg-300)]">
@@ -258,8 +219,7 @@ export default function HomePage() {
         <GuideRail topSeam bottomSeam innerClassName="px-6 sm:px-10 py-14 sm:py-20">
           <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-8">
             <div>
-              <Eyebrow accent>Operational Modules</Eyebrow>
-              <h2 className="mt-2 text-3xl sm:text-4xl font-medium tracking-[-0.025em] text-[var(--fg-200)]">
+              <h2 className="text-3xl sm:text-4xl font-medium tracking-[-0.025em] text-[var(--fg-200)]">
                 Built like infrastructure, usable by any floor manager.
               </h2>
             </div>
@@ -276,11 +236,7 @@ export default function HomePage() {
               className="group lg:col-span-2 rounded-sm bg-[var(--accent-100)] text-[#fffbf5] p-8 flex flex-col justify-between gap-10 transition-transform duration-150 hover:bg-[var(--accent-200)]"
             >
               <div>
-                <span className="inline-flex items-center gap-2 rounded-full border border-[#fffbf5]/35 bg-[#151414]/15 px-3 py-1 font-mono text-[11px] font-medium uppercase tracking-[0.08em]">
-                  <MessageSquare className="h-3.5 w-3.5" />
-                  Live Bangla / English Drop Link
-                </span>
-                <h3 className="mt-5 text-3xl sm:text-[2.25rem] font-medium leading-[1.04] tracking-[-0.025em] max-w-[560px]">
+                <h3 className="text-3xl sm:text-[2.25rem] font-medium leading-[1.04] tracking-[-0.025em] max-w-[560px]">
                   See what your Tier-2 dyeing supplier sees on their phone.
                 </h3>
                 <p className="mt-3 text-sm sm:text-base leading-relaxed text-[#fffbf5]/90 max-w-[560px]">
@@ -303,8 +259,7 @@ export default function HomePage() {
             {/* Row 1 Right (1/3): Flat Bordered Stats Card */}
             <div className="lg:col-span-1 rounded-sm border border-[var(--border-100)] bg-[var(--bg-100)] p-8 flex flex-col justify-between gap-8">
               <div>
-                <Eyebrow>Operational Metrics</Eyebrow>
-                <h3 className="mt-2.5 text-xl font-medium tracking-[-0.02em] text-[var(--fg-200)]">
+                <h3 className="text-xl font-medium tracking-[-0.02em] text-[var(--fg-200)]">
                   Catch risks weeks before port cutoff
                 </h3>
               </div>
@@ -339,10 +294,7 @@ export default function HomePage() {
             {/* Row 2 Left (1/3): Security & Audit Trail Card */}
             <div className="lg:col-span-1 rounded-sm border border-[var(--border-100)] bg-[var(--bg-100)] p-8 flex flex-col justify-between gap-6">
               <div>
-                <div className="flex items-center justify-between">
-                  <Eyebrow>Security &amp; Audit Trail</Eyebrow>
-                  <Lock className="h-4 w-4 text-[var(--accent-100)]" />
-                </div>
+                <Lock className="h-4 w-4 text-[var(--accent-100)]" />
                 <h3 className="mt-3 text-xl font-medium tracking-[-0.02em] text-[var(--fg-200)]">
                   Tamper-evident by default
                 </h3>
@@ -383,8 +335,7 @@ export default function HomePage() {
         {/* INTERACTIVE PRICING PREVIEW */}
         <GuideRail topSeam bottomSeam innerClassName="px-6 sm:px-10 py-14 sm:py-20">
           <div className="max-w-[720px] mb-8">
-            <Eyebrow accent>Transparent Pricing</Eyebrow>
-            <h2 className="mt-2.5 text-3xl sm:text-[2.75rem] font-medium leading-[1.02] tracking-[-0.025em] text-[var(--fg-200)]">
+            <h2 className="text-3xl sm:text-[2.75rem] font-medium leading-[1.02] tracking-[-0.025em] text-[var(--fg-200)]">
               Scale predictably in USD or BDT.
             </h2>
             <p className="mt-3 text-base leading-relaxed text-[var(--fg-300)]">

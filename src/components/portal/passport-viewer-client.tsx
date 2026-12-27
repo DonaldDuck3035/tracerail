@@ -25,7 +25,6 @@ import {
 import {
   CfButton,
   CfLinkButton,
-  Eyebrow,
   GuideRail,
   HalftoneBand,
   StatusPill,
@@ -284,7 +283,7 @@ export function PassportViewerClient({
             {/* Key Passport Metadata Matrix */}
             <div className="mt-7 grid grid-cols-2 gap-px overflow-hidden rounded-sm border border-[var(--border-100)] bg-[var(--border-100)] sm:grid-cols-3 lg:grid-cols-4">
               <div className="bg-[var(--bg-200)] p-3.5">
-                <div className="font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--fg-300)]">
+                <div className="text-xs font-medium text-[var(--fg-300)]">
                   Buyer PO
                 </div>
                 <div className="mt-1 font-mono text-xs sm:text-sm font-medium text-[var(--fg-200)] break-all">
@@ -292,7 +291,7 @@ export function PassportViewerClient({
                 </div>
               </div>
               <div className="bg-[var(--bg-200)] p-3.5">
-                <div className="font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--fg-300)]">
+                <div className="text-xs font-medium text-[var(--fg-300)]">
                   Style Code
                 </div>
                 <div className="mt-1 font-mono text-xs sm:text-sm font-medium text-[var(--fg-200)]">
@@ -300,7 +299,7 @@ export function PassportViewerClient({
                 </div>
               </div>
               <div className="bg-[var(--bg-200)] p-3.5">
-                <div className="font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--fg-300)]">
+                <div className="text-xs font-medium text-[var(--fg-300)]">
                   BGMEA ID
                 </div>
                 <div className="mt-1 font-mono text-xs sm:text-sm font-medium text-[var(--fg-200)]">
@@ -308,7 +307,7 @@ export function PassportViewerClient({
                 </div>
               </div>
               <div className="bg-[var(--bg-200)] p-3.5">
-                <div className="font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--fg-300)]">
+                <div className="text-xs font-medium text-[var(--fg-300)]">
                   Destination Port
                 </div>
                 <div className="mt-1 inline-flex items-center gap-1.5 text-xs sm:text-sm font-medium text-[var(--fg-200)]">
@@ -317,7 +316,7 @@ export function PassportViewerClient({
                 </div>
               </div>
               <div className="bg-[var(--bg-200)] p-3.5 col-span-2">
-                <div className="font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--fg-300)]">
+                <div className="text-xs font-medium text-[var(--fg-300)]">
                   Material Composition
                 </div>
                 <div className="mt-1 text-xs sm:text-sm font-medium text-[var(--fg-200)]">
@@ -325,7 +324,7 @@ export function PassportViewerClient({
                 </div>
               </div>
               <div className="bg-[var(--bg-200)] p-3.5">
-                <div className="font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--fg-300)]">
+                <div className="text-xs font-medium text-[var(--fg-300)]">
                   Recycled Content
                 </div>
                 <div className="mt-1 font-mono text-sm font-medium text-emerald-500 tabular-nums">
@@ -339,7 +338,7 @@ export function PassportViewerClient({
                 </div>
               </div>
               <div className="bg-[var(--bg-200)] p-3.5">
-                <div className="font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--fg-300)]">
+                <div className="text-xs font-medium text-[var(--fg-300)]">
                   Lot Quantity
                 </div>
                 <div className="mt-1 font-mono text-sm font-medium text-[var(--fg-200)] tabular-nums">
@@ -361,7 +360,7 @@ export function PassportViewerClient({
             <div className="mt-3 font-mono text-[11px] font-medium text-[var(--fg-200)]">
               {passport.id}
             </div>
-            <div className="mt-1 font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--fg-300)]">
+            <div className="mt-1 text-xs font-medium text-[var(--fg-300)]">
               Scan-ready GS1 / ESPR Link
             </div>
             <div className="mt-2.5 border-t border-dashed border-[var(--border-100)] pt-2.5 font-mono text-[10px] text-[var(--fg-300)]">
@@ -378,7 +377,7 @@ export function PassportViewerClient({
         <div className="grid grid-cols-1 divide-y divide-[var(--border-100)] sm:grid-cols-3 sm:divide-x sm:divide-y-0">
           <div className="p-6 sm:p-8">
             <div className="flex items-center justify-between">
-              <Eyebrow>Water Footprint</Eyebrow>
+              <div className="text-xs font-medium text-[var(--fg-300)]">Water Footprint</div>
               <Droplets className="h-4 w-4 text-blue-500" />
             </div>
             <div className="mt-4 flex items-baseline gap-2">
@@ -394,7 +393,7 @@ export function PassportViewerClient({
 
           <div className="p-6 sm:p-8">
             <div className="flex items-center justify-between">
-              <Eyebrow>Energy Intensity</Eyebrow>
+              <div className="text-xs font-medium text-[var(--fg-300)]">Energy Intensity</div>
               <Zap className="h-4 w-4 text-amber-500" />
             </div>
             <div className="mt-4 flex items-baseline gap-2">
@@ -410,7 +409,7 @@ export function PassportViewerClient({
 
           <div className="p-6 sm:p-8">
             <div className="flex items-center justify-between">
-              <Eyebrow>Est. Carbon (CO2e)</Eyebrow>
+              <div className="text-xs font-medium text-[var(--fg-300)]">Est. Carbon (CO2e)</div>
               <Leaf className="h-4 w-4 text-emerald-500" />
             </div>
             <div className="mt-4 flex items-baseline gap-2">
@@ -432,8 +431,7 @@ export function PassportViewerClient({
       <GuideRail topSeam innerClassName="px-5 py-10 sm:px-10 sm:py-12">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
-            <Eyebrow accent>Chain of Custody · {passport.chainOfCustody.length} Verified Nodes</Eyebrow>
-            <h2 className="mt-2 text-2xl sm:text-[34px] font-medium leading-[1.06] tracking-[-0.025em] text-[var(--fg-200)]">
+            <h2 className="text-2xl sm:text-[34px] font-medium leading-[1.06] tracking-[-0.025em] text-[var(--fg-200)]">
               Tier-3 yarn to EU customs port
             </h2>
           </div>
@@ -509,8 +507,7 @@ export function PassportViewerClient({
       <GuideRail topSeam innerClassName="px-5 py-10 sm:px-10 sm:py-12">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
-            <Eyebrow accent>Evidence Vault · {certificates.length} Linked Documents</Eyebrow>
-            <h2 className="mt-2 text-2xl sm:text-[34px] font-medium leading-[1.06] tracking-[-0.025em] text-[var(--fg-200)]">
+            <h2 className="text-2xl sm:text-[34px] font-medium leading-[1.06] tracking-[-0.025em] text-[var(--fg-200)]">
               Verified certificates &amp; hashes
             </h2>
           </div>

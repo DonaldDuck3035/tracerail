@@ -3,7 +3,7 @@ import React from "react";
 import Link from "next/link";
 import { ArrowUpRight } from "lucide-react";
 import { SiteFooter, SiteHeader } from "@/components/cf/site-chrome";
-import { Eyebrow, GuideRail, HalftoneBand } from "@/components/cf/primitives";
+import { GuideRail, HalftoneBand } from "@/components/cf/primitives";
 import { StatusClient } from "@/components/marketing/status-client";
 
 export const metadata: Metadata = {
@@ -21,8 +21,7 @@ export default function StatusPage() {
         <GuideRail topSeam={false} bottomSeam innerClassName="px-6 sm:px-10 py-14 sm:py-18">
           <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
             <div className="max-w-[740px]">
-              <Eyebrow accent>Live Telemetry</Eyebrow>
-              <h1 className="mt-3 text-[2.5rem] sm:text-[3.5rem] font-medium leading-[0.99] tracking-[-0.03em] text-[var(--fg-200)]">
+              <h1 className="text-[2.5rem] sm:text-[3.5rem] font-medium leading-[0.99] tracking-[-0.03em] text-[var(--fg-200)]">
                 System status
               </h1>
               <p className="mt-4 text-base sm:text-[1.0625rem] leading-[1.45] text-[var(--fg-300)]">

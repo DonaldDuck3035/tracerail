@@ -4,7 +4,6 @@ import { ArrowRight, ArrowUpRight } from "lucide-react";
 import { SiteFooter, SiteHeader } from "@/components/cf/site-chrome";
 import {
   CfLinkButton,
-  Eyebrow,
   GuideRail,
   HalftoneBand,
 } from "@/components/cf/primitives";
@@ -40,11 +39,7 @@ export default function PlatformPage() {
             />
 
             <div className="relative z-10 mx-auto max-w-[920px] text-center">
-              <div className="inline-flex items-center gap-2 rounded-full border border-[#ff5e1f]/40 bg-[#ff5e1f]/10 px-3.5 py-1 font-mono text-[11px] font-medium uppercase tracking-[0.08em] text-[#ff7038]">
-                Architecture · TraceRail Engine
-              </div>
-
-              <h1 className="mt-6 text-[2.35rem] sm:text-[3.5rem] lg:text-[4rem] font-medium leading-[0.99] tracking-[-0.03em] text-[#fffbf5]">
+              <h1 className="text-[2.35rem] sm:text-[3.5rem] lg:text-[4rem] font-medium leading-[0.99] tracking-[-0.03em] text-[#fffbf5]">
                 From supplier phone photo to verified EU passport.
               </h1>
 
@@ -186,8 +181,7 @@ export default function PlatformPage() {
         {/* INTERACTIVE COMPARISON */}
         <GuideRail topSeam bottomSeam innerClassName="px-6 sm:px-10 py-14 sm:py-18">
           <div className="max-w-[740px] mb-8">
-            <Eyebrow accent>Workflow Comparison</Eyebrow>
-            <h2 className="mt-2.5 text-3xl sm:text-4xl font-medium tracking-[-0.025em] text-[var(--fg-200)]">
+            <h2 className="text-3xl sm:text-4xl font-medium tracking-[-0.025em] text-[var(--fg-200)]">
               Why exporters leave Excel behind.
             </h2>
           </div>
@@ -199,8 +193,7 @@ export default function PlatformPage() {
         {/* ESPR JSON-LD CODE EDITOR + INTERACTIVE BINDING SELECTOR */}
         <GuideRail id="espr" topSeam bottomSeam innerClassName="px-6 sm:px-10 py-14 sm:py-20">
           <div className="max-w-[760px] mb-10">
-            <Eyebrow accent>EU ESPR 2027 Specification</Eyebrow>
-            <h2 className="mt-2.5 text-3xl sm:text-[2.75rem] font-medium leading-[1.02] tracking-[-0.025em] text-[var(--fg-200)]">
+            <h2 className="text-3xl sm:text-[2.75rem] font-medium leading-[1.02] tracking-[-0.025em] text-[var(--fg-200)]">
               One structured passport, ready for customs &amp; auditors.
             </h2>
             <p className="mt-3 text-base leading-relaxed text-[var(--fg-300)]">
@@ -219,8 +212,7 @@ export default function PlatformPage() {
         <GuideRail id="security" topSeam bottomSeam innerClassName="px-6 sm:px-10 py-14 sm:py-20">
           <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-8">
             <div className="max-w-[720px]">
-              <Eyebrow accent>Production Hardening</Eyebrow>
-              <h2 className="mt-2.5 text-3xl sm:text-4xl font-medium tracking-[-0.025em] text-[var(--fg-200)]">
+              <h2 className="text-3xl sm:text-4xl font-medium tracking-[-0.025em] text-[var(--fg-200)]">
                 16 security controls built into every request.
               </h2>
               <p className="mt-3 text-base leading-relaxed text-[var(--fg-300)]">

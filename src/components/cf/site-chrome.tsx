@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { ArrowRight, ChevronDown, Globe, Menu, X } from "lucide-react";
-import { BrandLogo, CfLinkButton, Eyebrow } from "./primitives";
+import { BrandLogo, CfLinkButton } from "./primitives";
 import { ThemeSwitcher } from "./theme-provider";
 import { useAuth } from "./auth-provider";
 import { cn } from "@/lib/utils";
@@ -165,7 +165,9 @@ export function SiteHeader() {
             <div className="grid grid-cols-4 divide-x divide-[var(--border-100)]">
               {MEGA_COLUMNS.map((col) => (
                 <div key={col.header} className="px-6 first:pl-0 last:pr-0">
-                  <Eyebrow className="mb-4">{col.header}</Eyebrow>
+                  <div className="mb-3.5 text-xs font-medium text-[var(--fg-300)]">
+                    {col.header}
+                  </div>
                   <ul className="space-y-4">
                     {col.items.map((item) => (
                       <li key={item.href + item.title}>
@@ -287,7 +289,9 @@ export function SiteFooter() {
 
           {FOOTER_COLUMNS.map((col) => (
             <div key={col.title}>
-              <Eyebrow className="mb-4">{col.title}</Eyebrow>
+              <div className="mb-3.5 text-xs font-medium text-[var(--fg-300)]">
+                {col.title}
+              </div>
               <ul className="space-y-2.5">
                 {col.links.map((link) => (
                   <li key={link.href + link.label}>

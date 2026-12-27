@@ -11,11 +11,10 @@ import {
   KeyRound,
   Lock,
   ShieldCheck,
-  Sparkles,
   UserCheck,
   Eye,
 } from "lucide-react";
-import { BrandLogo, CfButton, Eyebrow, PillTabs } from "@/components/cf/primitives";
+import { BrandLogo, CfButton, PillTabs } from "@/components/cf/primitives";
 import { ThemeSwitcher } from "@/components/cf/theme-provider";
 import { useAuth } from "@/components/cf/auth-provider";
 import {
@@ -296,7 +295,7 @@ function AuthContent() {
             </Link>
             <Link
               href="/"
-              className="hidden sm:inline-flex items-center gap-1.5 font-mono text-[11px] uppercase tracking-[0.06em] text-[var(--fg-300)] hover:text-[var(--fg-100)] transition-colors"
+              className="hidden sm:inline-flex items-center gap-1.5 text-xs font-medium text-[var(--fg-300)] hover:text-[var(--fg-100)] transition-colors"
             >
               <ArrowLeft className="h-3 w-3" />
               Back to site
@@ -331,10 +330,6 @@ function AuthContent() {
           <div className="flex flex-col justify-between border-b border-dashed border-[var(--border-100)] bg-[var(--bg-200)] p-6 sm:p-8 lg:col-span-5 lg:border-b-0 lg:border-r lg:p-10 cf-dots-subtle">
             <div className="space-y-6 rounded-sm bg-[var(--bg-200)]/95 p-1">
               <div className="space-y-3">
-                <Eyebrow accent>
-                  <Sparkles className="h-3 w-3" />
-                  EU ESPR 2027 · Bangladesh RMG
-                </Eyebrow>
                 <h1 className="text-3xl font-medium tracking-[-0.025em] text-[var(--fg-200)] leading-[1.03] sm:text-[34px]">
                   Control Tower Access
                 </h1>
@@ -346,7 +341,7 @@ function AuthContent() {
 
               {/* 3 Prominent 1-Click Demo Buttons */}
               <div className="space-y-2.5 pt-2">
-                <p className="font-mono text-[10px] font-medium uppercase tracking-[0.08em] text-[var(--fg-300)]">
+                <p className="text-xs font-medium text-[var(--fg-300)]">
                   1-Click Instant Demo Workspaces
                 </p>
                 {demoRoles.map((item) => {
@@ -610,7 +605,7 @@ function AuthContent() {
                     <form onSubmit={handleResetConfirm} className="space-y-4">
                       {issuedDemoToken && (
                         <div className="rounded-sm border border-[var(--accent-100)]/40 bg-[rgba(255,94,31,0.08)] p-3">
-                          <div className="flex items-center gap-1.5 text-[11px] font-mono uppercase tracking-[0.06em] text-[var(--accent-muted)]">
+                          <div className="flex items-center gap-1.5 text-xs font-medium text-[var(--accent-muted)]">
                             <CheckCircle2 className="h-3.5 w-3.5" />
                             Sandbox Email Delivery Preview
                           </div>

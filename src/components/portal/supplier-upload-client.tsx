@@ -6,7 +6,6 @@ import {
   AlertCircle,
   ArrowLeft,
   ArrowRight,
-  CheckCircle2,
   Copy,
   FileCheck2,
   FileText,
@@ -20,7 +19,6 @@ import {
 import {
   CfButton,
   CfLinkButton,
-  Eyebrow,
   GuideRail,
   HalftoneBand,
   StatusPill,
@@ -602,11 +600,7 @@ export function SupplierUploadClient({ token }: { token: string }) {
         {/* Main Portal */}
         {!loading && supplier && !invalidToken && (
           <div className="mx-auto mt-7 max-w-[820px]">
-            <Eyebrow accent>
-              <span className="h-1.5 w-1.5 rounded-full bg-[var(--accent-100)]" />
-              {t.eyebrow}
-            </Eyebrow>
-            <h1 className="mt-3 text-[30px] sm:text-[42px] font-medium leading-[1.04] tracking-[-0.025em] text-[var(--fg-200)]">
+            <h1 className="text-[30px] sm:text-[42px] font-medium leading-[1.04] tracking-[-0.025em] text-[var(--fg-200)]">
               {t.headline}
             </h1>
             <p className="mt-3 max-w-[660px] text-sm sm:text-base leading-relaxed text-[var(--fg-300)]">
@@ -616,7 +610,7 @@ export function SupplierUploadClient({ token }: { token: string }) {
             {/* Supplier & Requesting Tier-1 Context Strip */}
             <div className="mt-6 grid grid-cols-1 gap-px overflow-hidden rounded-sm border border-[var(--border-100)] bg-[var(--border-100)] sm:grid-cols-3">
               <div className="bg-[var(--bg-200)] p-4">
-                <div className="font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--fg-300)]">
+                <div className="text-xs font-medium text-[var(--fg-300)]">
                   {t.requestedBy}
                 </div>
                 <div className="mt-1.5 text-sm font-medium text-[var(--fg-200)]">
@@ -627,7 +621,7 @@ export function SupplierUploadClient({ token }: { token: string }) {
                 </div>
               </div>
               <div className="bg-[var(--bg-200)] p-4">
-                <div className="font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--fg-300)]">
+                <div className="text-xs font-medium text-[var(--fg-300)]">
                   {t.supplierFacility}
                 </div>
                 <div className="mt-1.5 text-sm font-medium text-[var(--fg-200)]">
@@ -638,7 +632,7 @@ export function SupplierUploadClient({ token }: { token: string }) {
                 </div>
               </div>
               <div className="bg-[var(--bg-200)] p-4 flex flex-col justify-between">
-                <div className="font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--fg-300)]">
+                <div className="text-xs font-medium text-[var(--fg-300)]">
                   {t.recentUploads}
                 </div>
                 <div className="mt-1 flex items-baseline gap-2">
@@ -659,11 +653,7 @@ export function SupplierUploadClient({ token }: { token: string }) {
               <div className="mt-8 rounded-sm border border-emerald-500/40 bg-[var(--bg-200)] p-5 sm:p-8">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div>
-                    <Eyebrow className="text-emerald-500">
-                      <CheckCircle2 className="h-3.5 w-3.5" />
-                      {t.receiptEyebrow}
-                    </Eyebrow>
-                    <h2 className="mt-2 text-2xl font-medium tracking-[-0.02em] text-[var(--fg-200)]">
+                    <h2 className="text-2xl font-medium tracking-[-0.02em] text-[var(--fg-200)]">
                       {t.receiptTitle}
                     </h2>
                     <p className="mt-1.5 text-sm text-[var(--fg-300)]">{t.receiptSub}</p>
@@ -677,7 +667,7 @@ export function SupplierUploadClient({ token }: { token: string }) {
 
                 <div className="mt-6 grid grid-cols-1 gap-px overflow-hidden rounded-sm border border-[var(--border-100)] bg-[var(--border-100)] sm:grid-cols-2 lg:grid-cols-3">
                   <div className="bg-[var(--bg-100)] p-4">
-                    <div className="font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--fg-300)]">
+                    <div className="text-xs font-medium text-[var(--fg-300)]">
                       {t.receiptStandard}
                     </div>
                     <div className="mt-1 font-mono text-sm font-medium text-[var(--accent-100)]">
@@ -685,7 +675,7 @@ export function SupplierUploadClient({ token }: { token: string }) {
                     </div>
                   </div>
                   <div className="bg-[var(--bg-100)] p-4">
-                    <div className="font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--fg-300)]">
+                    <div className="text-xs font-medium text-[var(--fg-300)]">
                       {t.receiptCertNo}
                     </div>
                     <div className="mt-1 font-mono text-sm font-medium text-[var(--fg-200)] break-all">
@@ -693,7 +683,7 @@ export function SupplierUploadClient({ token }: { token: string }) {
                     </div>
                   </div>
                   <div className="bg-[var(--bg-100)] p-4">
-                    <div className="font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--fg-300)]">
+                    <div className="text-xs font-medium text-[var(--fg-300)]">
                       {t.receiptExpiry}
                     </div>
                     <div className="mt-1 font-mono text-sm font-medium text-[var(--fg-200)] tabular-nums">
@@ -701,7 +691,7 @@ export function SupplierUploadClient({ token }: { token: string }) {
                     </div>
                   </div>
                   <div className="bg-[var(--bg-100)] p-4">
-                    <div className="font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--fg-300)]">
+                    <div className="text-xs font-medium text-[var(--fg-300)]">
                       {t.receiptIssuer}
                     </div>
                     <div className="mt-1 text-sm text-[var(--fg-200)]">
@@ -709,7 +699,7 @@ export function SupplierUploadClient({ token }: { token: string }) {
                     </div>
                   </div>
                   <div className="bg-[var(--bg-100)] p-4">
-                    <div className="font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--fg-300)]">
+                    <div className="text-xs font-medium text-[var(--fg-300)]">
                       {t.receiptFacility}
                     </div>
                     <div className="mt-1 text-sm text-[var(--fg-200)]">
@@ -717,7 +707,7 @@ export function SupplierUploadClient({ token }: { token: string }) {
                     </div>
                   </div>
                   <div className="bg-[var(--bg-100)] p-4">
-                    <div className="font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--fg-300)]">
+                    <div className="text-xs font-medium text-[var(--fg-300)]">
                       {t.receiptConfidence}
                     </div>
                     <div className="mt-1 font-mono text-sm font-medium text-emerald-500 tabular-nums">
@@ -727,7 +717,7 @@ export function SupplierUploadClient({ token }: { token: string }) {
                 </div>
 
                 <div className="mt-4 rounded-sm border border-[var(--border-100)] bg-[var(--bg-content)] p-4">
-                  <div className="font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--fg-300)]">
+                  <div className="text-xs font-medium text-[var(--fg-300)]">
                     {t.receiptScope}
                   </div>
                   <p className="mt-1 text-xs sm:text-sm text-[var(--fg-100)]">
@@ -737,7 +727,7 @@ export function SupplierUploadClient({ token }: { token: string }) {
 
                 <div className="mt-3 rounded-sm border border-[var(--border-100)] bg-[var(--bg-content)] p-4">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--fg-300)]">
+                    <span className="text-xs font-medium text-[var(--fg-300)]">
                       {t.receiptHash}
                     </span>
                     <button
@@ -960,7 +950,7 @@ export function SupplierUploadClient({ token }: { token: string }) {
                           {t.dropTitle}
                         </div>
                         <div className="mt-1 text-xs text-[var(--fg-300)]">{t.dropSub}</div>
-                        <div className="mt-2 font-mono text-[10px] uppercase tracking-[0.06em] text-[var(--fg-300)]">
+                        <div className="mt-2 text-[11px] text-[var(--fg-300)]">
                           {t.fileTypes}
                         </div>
                       </>

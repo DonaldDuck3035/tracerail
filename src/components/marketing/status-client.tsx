@@ -2,7 +2,7 @@
 
 import React, { useCallback, useEffect, useState } from "react";
 import { AlertTriangle, CheckCircle2, RefreshCw } from "lucide-react";
-import { CfButton, Eyebrow, StatusPill } from "@/components/cf/primitives";
+import { CfButton, StatusPill } from "@/components/cf/primitives";
 import { cn } from "@/lib/utils";
 
 interface HealthResponse {
@@ -148,25 +148,25 @@ export function StatusClient() {
       {/* Live Metadata Strip */}
       <div className="grid grid-cols-2 lg:grid-cols-4 border border-dashed border-[var(--border-100)] rounded-sm divide-y lg:divide-y-0 lg:divide-x divide-dashed divide-[var(--border-100)] bg-[var(--bg-100)]">
         <div className="p-6">
-          <Eyebrow>Service</Eyebrow>
+          <div className="text-xs font-medium text-[var(--fg-300)]">Service</div>
           <div className="mt-2 font-mono text-lg font-medium text-[var(--fg-200)]">
             {health?.service ?? "tracerail"}
           </div>
         </div>
         <div className="p-6 border-l border-dashed border-[var(--border-100)] lg:border-l-0">
-          <Eyebrow>Schema Version</Eyebrow>
+          <div className="text-xs font-medium text-[var(--fg-300)]">Schema version</div>
           <div className="mt-2 font-mono text-lg font-medium text-[var(--fg-200)] tabular-nums">
             {health ? `v${health.schemaVersion}` : "—"}
           </div>
         </div>
         <div className="p-6">
-          <Eyebrow>Storage Mode</Eyebrow>
+          <div className="text-xs font-medium text-[var(--fg-300)]">Storage mode</div>
           <div className="mt-2 font-mono text-lg font-medium text-[var(--accent-100)]">
             {health?.storageMode ?? "—"}
           </div>
         </div>
         <div className="p-6 border-l border-dashed border-[var(--border-100)] lg:border-l-0">
-          <Eyebrow>Process Uptime</Eyebrow>
+          <div className="text-xs font-medium text-[var(--fg-300)]">Process uptime</div>
           <div className="mt-2 font-mono text-lg font-medium text-[var(--fg-200)] tabular-nums">
             {health ? formatUptime(health.uptimeSeconds) : "—"}
           </div>
@@ -176,7 +176,7 @@ export function StatusClient() {
       {/* Component Uptime Bars */}
       <div className="rounded-sm border border-[var(--border-100)] bg-[var(--bg-100)] overflow-hidden">
         <div className="flex items-center justify-between border-b border-dashed border-[var(--border-100)] bg-[var(--bg-200)] px-6 py-4">
-          <Eyebrow accent>Component Uptime · Past 42 Windows</Eyebrow>
+          <h2 className="text-sm font-medium text-[var(--fg-200)]">Component uptime</h2>
           <span className="font-mono text-[11px] text-[var(--fg-300)]">Target SLA: 99.9%</span>
         </div>
 
@@ -229,7 +229,7 @@ export function StatusClient() {
       {/* Live DB Stats from /api/health */}
       {health && (
         <div className="space-y-4">
-          <Eyebrow>Live Workspace Counters</Eyebrow>
+          <h2 className="text-sm font-medium text-[var(--fg-200)]">Workspace counters</h2>
           <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-3">
             {[
               { label: "Orgs", value: health.stats.organizations },
@@ -244,7 +244,7 @@ export function StatusClient() {
                 key={stat.label}
                 className="rounded-sm border border-[var(--border-100)] bg-[var(--bg-200)] p-4"
               >
-                <div className="font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--fg-300)]">
+                <div className="text-xs text-[var(--fg-300)]">
                   {stat.label}
                 </div>
                 <div className="mt-1.5 text-2xl font-medium text-[var(--fg-200)] tabular-nums">

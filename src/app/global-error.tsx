@@ -40,18 +40,6 @@ export default function GlobalError({
             borderRadius: "4px",
           }}
         >
-          <div
-            style={{
-              fontFamily: "ui-monospace, SFMono-Regular, monospace",
-              fontSize: "11px",
-              letterSpacing: "0.08em",
-              textTransform: "uppercase",
-              color: "#ff5e1f",
-              marginBottom: "12px",
-            }}
-          >
-            HTTP 500 · Critical Application Error
-          </div>
           <h1
             style={{
               fontSize: "32px",

@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import React from "react";
 import Link from "next/link";
 import { SiteFooter, SiteHeader } from "@/components/cf/site-chrome";
-import { Eyebrow, GuideRail } from "@/components/cf/primitives";
+import { GuideRail } from "@/components/cf/primitives";
 
 export const metadata: Metadata = {
   title: "Privacy Policy",
@@ -51,8 +51,7 @@ export default function PrivacyPage() {
       <main className="flex-1">
         <GuideRail topSeam={false} bottomSeam innerClassName="px-6 sm:px-10 py-14 sm:py-18">
           <div className="max-w-[780px]">
-            <Eyebrow accent>Legal · Privacy Policy</Eyebrow>
-            <h1 className="mt-3 text-[2.25rem] sm:text-[3.25rem] font-medium leading-[1.02] tracking-[-0.03em] text-[var(--fg-200)]">
+            <h1 className="text-[2.25rem] sm:text-[3.25rem] font-medium leading-[1.02] tracking-[-0.03em] text-[var(--fg-200)]">
               Privacy Policy
             </h1>
             <p className="mt-4 font-mono text-xs text-[var(--fg-300)]">
@@ -68,11 +67,8 @@ export default function PrivacyPage() {
                 key={sec.num}
                 className="border-t border-dashed border-[var(--border-100)] pt-6 first:border-t-0 first:pt-0"
               >
-                <div className="font-mono text-[11px] uppercase tracking-[0.08em] text-[var(--accent-100)] tabular-nums">
-                  Section {sec.num}
-                </div>
-                <h2 className="mt-2 text-xl font-medium tracking-[-0.02em] text-[var(--fg-200)]">
-                  {sec.title}
+                <h2 className="text-xl font-medium tracking-[-0.02em] text-[var(--fg-200)]">
+                  {sec.num}. {sec.title}
                 </h2>
                 {sec.body && (
                   <p className="mt-3 text-sm sm:text-[15px] leading-relaxed text-[var(--fg-300)]">

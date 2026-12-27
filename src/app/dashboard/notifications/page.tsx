@@ -282,7 +282,7 @@ export default function NotificationsPage() {
         >
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
-              <thead className="border-b border-dashed border-[var(--border-100)] bg-[var(--bg-200)] font-mono text-[10px] uppercase tracking-[0.06em] text-[var(--fg-300)]">
+              <thead className="border-b border-dashed border-[var(--border-100)] bg-[var(--bg-200)] text-xs font-medium text-[var(--fg-300)]">
                 <tr>
                   <th className="px-5 py-3 font-medium">Check</th>
                   <th className="px-4 py-3 font-medium">DNS Host</th>

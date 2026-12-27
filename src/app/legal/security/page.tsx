@@ -3,7 +3,7 @@ import React from "react";
 import Link from "next/link";
 import { ArrowRight, Lock, ShieldCheck } from "lucide-react";
 import { SiteFooter, SiteHeader } from "@/components/cf/site-chrome";
-import { CfLinkButton, Eyebrow, GuideRail, StatusPill } from "@/components/cf/primitives";
+import { CfLinkButton, GuideRail, StatusPill } from "@/components/cf/primitives";
 
 export const metadata: Metadata = {
   title: "Security & Data Export",
@@ -50,8 +50,7 @@ export default function SecurityPage() {
         <GuideRail topSeam={false} bottomSeam innerClassName="px-6 sm:px-10 py-14 sm:py-18">
           <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
             <div className="max-w-[760px]">
-              <Eyebrow accent>Legal · Security &amp; Trust</Eyebrow>
-              <h1 className="mt-3 text-[2.25rem] sm:text-[3.25rem] font-medium leading-[1.02] tracking-[-0.03em] text-[var(--fg-200)]">
+              <h1 className="text-[2.25rem] sm:text-[3.25rem] font-medium leading-[1.02] tracking-[-0.03em] text-[var(--fg-200)]">
                 Security &amp; Data Portability
               </h1>
               <p className="mt-4 text-base sm:text-[1.0625rem] leading-[1.45] text-[var(--fg-300)]">
@@ -84,7 +83,7 @@ export default function SecurityPage() {
                       key={item.label}
                       className="border-t border-dashed border-[var(--border-100)] pt-3"
                     >
-                      <dt className="font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--fg-300)]">
+                      <dt className="text-xs font-medium text-[var(--fg-300)]">
                         {item.label}
                       </dt>
                       <dd className="mt-1 text-sm text-[var(--fg-100)]">{item.value}</dd>
@@ -97,8 +96,7 @@ export default function SecurityPage() {
 
           <div className="rounded-sm border border-dashed border-[var(--border-100)] bg-[var(--bg-200)] p-7 sm:p-8 flex flex-col sm:flex-row sm:items-center justify-between gap-6">
             <div className="max-w-[620px]">
-              <Eyebrow accent>Responsible Disclosure &amp; Data Export</Eyebrow>
-              <h2 className="mt-2 text-2xl font-medium tracking-[-0.02em] text-[var(--fg-200)]">
+              <h2 className="text-2xl font-medium tracking-[-0.02em] text-[var(--fg-200)]">
                 Export your entire workspace anytime.
               </h2>
               <p className="mt-2 text-sm leading-relaxed text-[var(--fg-300)]">

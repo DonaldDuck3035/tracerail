@@ -166,22 +166,20 @@ export function certStatusTone(
 }
 
 export function PageHeader({
-  eyebrow,
+  eyebrow: _eyebrow,
   title,
   description,
   actions,
 }: {
-  eyebrow: string;
+  eyebrow?: string;
   title: string;
   description?: string;
   actions?: React.ReactNode;
 }) {
+  void _eyebrow;
   return (
     <div className="flex flex-col gap-4 border-b border-dashed border-[var(--border-100)] pb-6 md:flex-row md:items-end md:justify-between">
       <div className="min-w-0 space-y-2">
-        <p className="font-mono text-[11px] font-medium uppercase tracking-[0.08em] text-[var(--accent-muted)]">
-          {eyebrow}
-        </p>
         <h1 className="text-2xl font-medium tracking-[-0.025em] text-[var(--fg-200)] sm:text-3xl leading-[1.08]">
           {title}
         </h1>
@@ -231,8 +229,8 @@ export function KpiCard({
       <div className="flex items-start justify-between gap-2">
         <span
           className={cn(
-            "font-mono text-[11px] font-medium uppercase tracking-[0.08em]",
-            accent ? "text-[#fffbf5]/80" : "text-[var(--fg-300)]"
+            "text-xs font-medium",
+            accent ? "text-[#fffbf5]/85" : "text-[var(--fg-300)]"
           )}
         >
           {label}
@@ -262,7 +260,7 @@ export function KpiCard({
 
 export function SectionPanel({
   title,
-  eyebrow,
+  eyebrow: _eyebrow,
   description,
   actions,
   children,
@@ -277,6 +275,7 @@ export function SectionPanel({
   className?: string;
   bodyClassName?: string;
 }) {
+  void _eyebrow;
   return (
     <section
       className={cn(
@@ -284,16 +283,11 @@ export function SectionPanel({
         className
       )}
     >
-      {(title || eyebrow || actions) && (
+      {(title || actions) && (
         <div className="flex flex-col gap-3 border-b border-dashed border-[var(--border-100)] px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="min-w-0">
-            {eyebrow && (
-              <p className="font-mono text-[10px] font-medium uppercase tracking-[0.08em] text-[var(--fg-300)]">
-                {eyebrow}
-              </p>
-            )}
             {title && (
-              <h2 className="mt-0.5 text-[15px] font-medium tracking-[-0.015em] text-[var(--fg-200)]">
+              <h2 className="text-[15px] font-medium tracking-[-0.015em] text-[var(--fg-200)]">
                 {title}
               </h2>
             )}
@@ -313,7 +307,7 @@ export function Modal({
   open,
   onClose,
   title,
-  eyebrow,
+  eyebrow: _eyebrow,
   description,
   children,
   maxWidth = "max-w-xl",
@@ -326,6 +320,7 @@ export function Modal({
   children: React.ReactNode;
   maxWidth?: string;
 }) {
+  void _eyebrow;
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
@@ -355,12 +350,7 @@ export function Modal({
       >
         <div className="flex items-start justify-between gap-4 border-b border-dashed border-[var(--border-100)] px-6 py-4">
           <div>
-            {eyebrow && (
-              <p className="font-mono text-[10px] font-medium uppercase tracking-[0.08em] text-[var(--accent-muted)]">
-                {eyebrow}
-              </p>
-            )}
-            <h3 className="mt-0.5 text-lg font-medium tracking-[-0.02em] text-[var(--fg-200)]">
+            <h3 className="text-lg font-medium tracking-[-0.02em] text-[var(--fg-200)]">
               {title}
             </h3>
             {description && <p className="mt-1 text-xs text-[var(--fg-300)]">{description}</p>}

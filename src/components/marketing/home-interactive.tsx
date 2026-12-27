@@ -12,9 +12,8 @@ import {
   QrCode,
   ShieldAlert,
   ShieldCheck,
-  Sparkles,
 } from "lucide-react";
-import { CfLinkButton, Eyebrow, PillTabs, StatusPill } from "@/components/cf/primitives";
+import { CfLinkButton, PillTabs, StatusPill } from "@/components/cf/primitives";
 import { cn, formatCurrency } from "@/lib/utils";
 
 interface PipelineStage {
@@ -186,7 +185,7 @@ export function PipelineShowcase() {
                   {getStageIcon(stage.id)}
                 </span>
                 <span className="font-mono text-[11px] text-[var(--fg-300)] tabular-nums">
-                  STEP {stage.step}
+                  {stage.step}
                 </span>
               </div>
               <div className="mt-4 text-[15px] font-medium tracking-[-0.01em] text-[var(--fg-200)]">
@@ -222,11 +221,7 @@ export function PipelineShowcase() {
       <div className="grid grid-cols-1 lg:grid-cols-12 border border-dashed border-[var(--border-100)] rounded-sm bg-[var(--bg-200)]">
         <div className="lg:col-span-6 p-6 sm:p-8 flex flex-col justify-between gap-6 border-b lg:border-b-0 lg:border-r border-dashed border-[var(--border-100)]">
           <div>
-            <div className="flex flex-wrap items-center gap-3">
-              <Eyebrow accent>Stage {activeStage.step}</Eyebrow>
-              <StatusPill tone={activeStage.tone}>{activeStage.latency}</StatusPill>
-            </div>
-            <h3 className="mt-4 text-2xl sm:text-3xl font-medium tracking-[-0.025em] text-[var(--fg-200)]">
+            <h3 className="text-2xl sm:text-3xl font-medium tracking-[-0.025em] text-[var(--fg-200)]">
               {activeStage.title}
             </h3>
             <p className="mt-3 text-sm sm:text-[15px] leading-relaxed text-[var(--fg-300)]">
@@ -237,7 +232,7 @@ export function PipelineShowcase() {
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 border-t border-dashed border-[var(--border-100)] pt-5">
             {activeStage.metrics.map((m) => (
               <div key={m.label}>
-                <div className="font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--fg-300)]">
+                <div className="text-xs text-[var(--fg-300)]">
                   {m.label}
                 </div>
                 <div className="mt-1 text-xs font-medium text-[var(--fg-100)] tabular-nums">
@@ -255,7 +250,7 @@ export function PipelineShowcase() {
                 <FileJson2 className="h-3.5 w-3.5 text-[#ff5e1f]" />
                 {activeStage.payloadLabel}
               </span>
-              <span className="font-mono text-[10px] text-emerald-400">LIVE EXAMPLE</span>
+              <span className="font-mono text-[10px] text-emerald-400">Sample</span>
             </div>
             <pre className="overflow-x-auto p-4 font-mono text-[12px] leading-[1.6] text-[#f0e3de] whitespace-pre">
               {activeStage.payload}
@@ -597,11 +592,7 @@ export function OcrSandboxCard() {
     <div className="flex flex-col h-full justify-between gap-6">
       <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
         <div>
-          <Eyebrow accent>
-            <Sparkles className="h-3.5 w-3.5" />
-            Interactive OCR Sandbox
-          </Eyebrow>
-          <h3 className="mt-2.5 text-2xl font-medium tracking-[-0.02em] text-[var(--fg-200)]">
+          <h3 className="text-2xl font-medium tracking-[-0.02em] text-[var(--fg-200)]">
             Test blurry factory certificates in one click
           </h3>
           <p className="mt-1.5 text-sm text-[var(--fg-300)] max-w-xl">

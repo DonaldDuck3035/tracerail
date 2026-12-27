@@ -475,7 +475,7 @@ export default function CertificatesPage() {
 
           {/* Live parsed field preview */}
           <div className="rounded-sm border border-dashed border-[var(--border-200)] bg-[var(--bg-content)] p-4">
-            <div className="flex items-center justify-between gap-2 text-[11px] font-mono uppercase tracking-[0.06em] text-[var(--accent-muted)]">
+            <div className="flex items-center justify-between gap-2 text-xs font-medium text-[var(--accent-muted)]">
               <span className="inline-flex items-center gap-1.5">
                 <ScanLine className="h-3.5 w-3.5" />
                 Live AI OCR Field Preview
