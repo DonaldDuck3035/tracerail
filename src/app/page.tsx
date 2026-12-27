@@ -76,7 +76,7 @@ export default function HomePage() {
 
               <div className="mt-9 flex flex-col sm:flex-row items-center justify-center gap-3.5">
                 <CfLinkButton href="/auth?mode=demo" variant="inverted" size="lg">
-                  Start building — Instant Demo
+                  Start building
                   <ArrowRight className="h-4 w-4" />
                 </CfLinkButton>
                 <CfLinkButton
