@@ -20,7 +20,7 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  const result = processSignedWebhookRequest({
+  const result = await processSignedWebhookRequest({
     rawBody,
     signatureHeader: req.headers.get("x-tracerail-signature"),
     idempotencyKeyHeader: req.headers.get("idempotency-key"),

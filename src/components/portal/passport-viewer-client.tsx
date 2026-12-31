@@ -216,7 +216,10 @@ export function PassportViewerClient({
   }
 
   const { passport, certificates } = data;
-  const verifyValue = `https://tracerail.bd/passport/${passport.id}`;
+  const verifyValue =
+    typeof data.jsonLd?.id === "string" && /^https?:\/\//i.test(data.jsonLd.id)
+      ? data.jsonLd.id
+      : `https://tracerail.vercel.app/passport/${passport.id}`;
   const isVerified = passport.status === "verified";
 
   return (
@@ -368,6 +371,14 @@ export function PassportViewerClient({
               <br />
               by {passport.mintedBy}
             </div>
+            <a
+              href={`/api/passports/${encodeURIComponent(passport.id)}/qr?mode=label&download=1`}
+              download={`${passport.id}-espr-qr.svg`}
+              className="mt-3 inline-flex h-[34px] w-full items-center justify-center gap-2 rounded-full border border-[var(--border-100)] bg-transparent px-4 text-xs font-medium tracking-[-0.01em] text-[var(--fg-100)] backdrop-blur-md transition-all duration-150 select-none hover:border-[var(--accent-100)] hover:bg-[rgba(255,94,31,0.06)] hover:text-[var(--accent-100)] active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-100)] whitespace-nowrap print:hidden"
+            >
+              <Download className="h-3.5 w-3.5" />
+              Download QR SVG
+            </a>
           </div>
         </div>
       </GuideRail>
@@ -555,22 +566,35 @@ export function PassportViewerClient({
                 </div>
                 <div className="flex items-center justify-between text-[11px] font-mono">
                   <span className="text-[var(--fg-300)]">File</span>
-                  <span className="truncate max-w-[170px] text-[var(--fg-300)]">
+                  <span className="truncate max-w-[170px] text-[var(--fg-300)] tabular-nums">
                     {typeof cert.fileSizeBytes === "number"
                       ? `${formatBytes(cert.fileSizeBytes)} · `
                       : ""}
                     {cert.fileName || "verified-certificate"}
                   </span>
                 </div>
+                {cert.fileUrl && /^(\/(?!\/)|https?:\/\/)/i.test(cert.fileUrl) && (
+                  <div className="flex items-center justify-between text-[11px] font-mono">
+                    <span className="text-[var(--fg-300)]">Evidence</span>
+                    <a
+                      href={cert.fileUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-[var(--accent-muted)] hover:underline"
+                    >
+                      View evidence ↗
+                    </a>
+                  </div>
+                )}
                 <div className="flex items-center justify-between gap-2 rounded-sm border border-[var(--border-100)] bg-[var(--bg-content)] px-2.5 py-1.5">
-                  <span className="truncate font-mono text-[10px] text-[var(--fg-300)]">
+                  <span className="truncate font-mono text-[10px] text-[var(--fg-300)] tabular-nums">
                     sha256:{cert.sha256.slice(0, 16)}…{cert.sha256.slice(-6)}
                   </span>
                   <button
                     type="button"
                     onClick={() => handleCopyCertHash(cert.id, cert.sha256)}
                     aria-label="Copy certificate SHA-256 hash"
-                    className="shrink-0 font-mono text-[10px] text-[var(--accent-100)] hover:underline cursor-pointer"
+                    className="shrink-0 font-mono text-[10px] text-[var(--accent-muted)] hover:underline cursor-pointer"
                   >
                     {copiedCertId === cert.id ? "Copied" : "Copy"}
                   </button>

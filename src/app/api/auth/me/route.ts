@@ -6,7 +6,7 @@ export async function GET(req: NextRequest) {
   const auth = await requireAuth(req);
   if ("error" in auth) return auth.error;
 
-  const db = readDb();
+  const db = await readDb();
   const user = db.users.find(
     (u) => u.id === auth.session.userId && u.orgId === auth.session.orgId && !u.deletedAt
   );

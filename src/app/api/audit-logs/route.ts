@@ -8,7 +8,7 @@ export async function GET(req: NextRequest) {
   if ("error" in auth) return auth.error;
 
   const q = sanitizeText(req.nextUrl.searchParams.get("q"), 120).toLowerCase();
-  const scope = withOrgScope(auth.session.orgId);
+  const scope = await withOrgScope(auth.session.orgId);
 
   let logs = [...scope.auditLogs].sort((a, b) =>
     b.createdAt.localeCompare(a.createdAt)

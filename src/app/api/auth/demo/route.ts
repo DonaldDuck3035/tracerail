@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { attachSessionCookie, signSessionToken } from "@/lib/auth";
-import { appendAuditLog, readDb, toSafeUser, writeDb } from "@/lib/db";
+import { appendAuditLog, toSafeUser, withDbTransaction } from "@/lib/db";
 import { checkRateLimit, getClientIp, verifySameOrigin } from "@/lib/security";
 
 const DEMO_ROLE_EMAIL: Record<"owner" | "admin" | "auditor", string> = {
@@ -34,39 +34,48 @@ export async function POST(req: NextRequest) {
   }
 
   const targetEmail = DEMO_ROLE_EMAIL[requestedRole];
-  const db = readDb();
-  const user = db.users.find(
-    (u) => u.email.toLowerCase() === targetEmail && !u.deletedAt
-  );
-  if (!user) {
+  const outcome = await withDbTransaction((db) => {
+    const user = db.users.find(
+      (u) => u.email.toLowerCase() === targetEmail && !u.deletedAt
+    );
+    if (!user) {
+      return { kind: "no_user" as const };
+    }
+
+    const org = db.organizations.find((o) => o.id === user.orgId && !o.deletedAt);
+    if (!org) {
+      return { kind: "no_org" as const };
+    }
+
+    user.lastLoginAt = new Date().toISOString();
+    appendAuditLog(db, {
+      orgId: org.id,
+      actorId: user.id,
+      actorEmail: user.email,
+      actorRole: user.role,
+      action: "auth.demo_login",
+      targetType: "user",
+      targetId: user.id,
+      summary: `Started 1-click demo session as ${requestedRole} (${user.email})`,
+      ip,
+    });
+    return { kind: "ok" as const, user, org };
+  });
+
+  if (outcome.kind === "no_user") {
     return NextResponse.json(
       { error: "Seeded demo account is unavailable" },
       { status: 404 }
     );
   }
-
-  const org = db.organizations.find((o) => o.id === user.orgId && !o.deletedAt);
-  if (!org) {
+  if (outcome.kind === "no_org") {
     return NextResponse.json(
       { error: "Seeded demo organization is unavailable" },
       { status: 404 }
     );
   }
 
-  user.lastLoginAt = new Date().toISOString();
-  appendAuditLog(db, {
-    orgId: org.id,
-    actorId: user.id,
-    actorEmail: user.email,
-    actorRole: user.role,
-    action: "auth.demo_login",
-    targetType: "user",
-    targetId: user.id,
-    summary: `Started 1-click demo session as ${requestedRole} (${user.email})`,
-    ip,
-  });
-  writeDb(db);
-
+  const { user, org } = outcome;
   const token = await signSessionToken({
     userId: user.id,
     orgId: org.id,

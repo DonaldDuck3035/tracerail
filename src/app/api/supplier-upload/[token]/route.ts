@@ -5,23 +5,32 @@ import {
   makeId,
   pushNotification,
   readDb,
+  recordOutboxEmail,
   saveIdempotencyRecord,
-  writeDb,
+  withDbTransaction,
 } from "@/lib/db";
+import { sendCertificateAlertEmail } from "@/lib/email";
+import { extractCertificateAndTelemetry } from "@/lib/ocr";
 import {
   ALLOWED_MIME_TYPES,
   MAX_UPLOAD_BYTES,
   checkRateLimit,
   getClientIp,
   sanitizeText,
-  sha256Hex,
-  simulateCertificateOcr,
   validateMagicBytes,
   verifySameOrigin,
 } from "@/lib/security";
+import {
+  deleteCertificateBlob,
+  putCertificateBlob,
+  signCertificateFileUrl,
+} from "@/lib/storage";
 import type { CertificateDoc, CertificateStandard } from "@/lib/types";
-import { daysUntil } from "@/lib/utils";
-import { recomputeSupplierAndStyleStatuses } from "../../certificates/_compliance";
+import { daysUntil, getAppUrl } from "@/lib/utils";
+import {
+  buildDemoCertificateBytes,
+  recomputeSupplierAndStyleStatuses,
+} from "../../certificates/_compliance";
 
 const VALID_STANDARDS = new Set<CertificateStandard>([
   "GOTS",
@@ -52,7 +61,7 @@ export async function GET(
     return NextResponse.json({ error: "Invalid upload link" }, { status: 400 });
   }
 
-  const db = readDb();
+  const db = await readDb();
   const supplier = db.suppliers.find(
     (s) => s.uploadToken === cleanToken && !s.deletedAt
   );
@@ -113,19 +122,21 @@ export async function POST(
     );
   }
 
-  const db = readDb();
-  const supplier = db.suppliers.find(
+  const dbCheck = await readDb();
+  const supplierCheck = dbCheck.suppliers.find(
     (s) => s.uploadToken === cleanToken && !s.deletedAt
   );
-  if (!supplier) {
+  if (!supplierCheck) {
     return NextResponse.json(
       { error: "Upload link not found or expired" },
       { status: 404 }
     );
   }
 
-  const org = db.organizations.find((o) => o.id === supplier.orgId && !o.deletedAt);
-  if (!org) {
+  const orgCheck = dbCheck.organizations.find(
+    (o) => o.id === supplierCheck.orgId && !o.deletedAt
+  );
+  if (!orgCheck) {
     return NextResponse.json(
       { error: "Requesting organization is no longer active" },
       { status: 404 }
@@ -134,7 +145,7 @@ export async function POST(
 
   const idempotencyKey = sanitizeText(req.headers.get("idempotency-key"), 128) || null;
   if (idempotencyKey) {
-    const existing = getIdempotencyRecord(db, `portal:${cleanToken}:${idempotencyKey}`);
+    const existing = getIdempotencyRecord(dbCheck, `portal:${cleanToken}:${idempotencyKey}`);
     if (existing) {
       return NextResponse.json(
         {
@@ -147,7 +158,7 @@ export async function POST(
     }
   }
 
-  if (org.quotas.ocrScansUsed >= org.quotas.ocrScansLimit) {
+  if (orgCheck.quotas.ocrScansUsed >= orgCheck.quotas.ocrScansLimit) {
     return NextResponse.json(
       {
         error:
@@ -165,8 +176,7 @@ export async function POST(
   let notes = "";
   let fileName = "supplier-certificate.pdf";
   let mimeType = "application/pdf";
-  let fileSizeBytes = 0;
-  let sha256 = "";
+  let uploadedBytes: Uint8Array | null = null;
 
   if (contentType.includes("multipart/form-data")) {
     let formData: FormData;
@@ -211,8 +221,7 @@ export async function POST(
     }
     fileName = sanitizeText(fileEntry.name, 120) || "supplier-certificate.pdf";
     mimeType = detectedMime;
-    fileSizeBytes = bytes.byteLength;
-    sha256 = sha256Hex(bytes);
+    uploadedBytes = bytes;
   } else {
     let body: Record<string, unknown>;
     try {
@@ -235,91 +244,256 @@ export async function POST(
       );
     }
     mimeType = reqMime;
-    const reqSize = Number(body.fileSizeBytes);
-    fileSizeBytes =
-      Number.isFinite(reqSize) && reqSize > 0
-        ? Math.min(Math.round(reqSize), MAX_UPLOAD_BYTES)
-        : 312400;
-    sha256 = sha256Hex(
-      `${org.id}|${supplier.id}|${standardRaw}|${certNumber}|${fileName}|${Date.now()}`
-    );
   }
 
-  const standard: CertificateStandard = VALID_STANDARDS.has(
+  const standardHint: CertificateStandard | undefined = VALID_STANDARDS.has(
     standardRaw as CertificateStandard
   )
     ? (standardRaw as CertificateStandard)
-    : "GOTS";
+    : undefined;
 
-  const extracted = simulateCertificateOcr({
-    standard,
-    certNumber,
-    facilityName: supplier.name,
-    validUntil,
-    issuer,
-    fileName,
-  });
-
-  const now = new Date().toISOString();
-  const status = daysUntil(extracted.validUntil) < 0 ? "expired" : "pending_review";
-
-  const certificate: CertificateDoc = {
-    id: makeId("cert"),
-    orgId: org.id,
-    supplierId: supplier.id,
-    standard,
-    certNumber: extracted.certNumber,
-    issuer: extracted.issuer,
-    validFrom: now.slice(0, 10),
-    validUntil: extracted.validUntil,
-    status,
-    fileName,
-    mimeType,
-    fileSizeBytes,
-    sha256,
-    source: "whatsapp_portal",
-    extracted,
-    notes: notes || undefined,
-    createdAt: now,
-    updatedAt: now,
-  };
-
-  db.certificates.unshift(certificate);
-  org.quotas.ocrScansUsed += 1;
-  org.updatedAt = now;
-  supplier.lastUploadAt = now;
-  recomputeSupplierAndStyleStatuses(db, org.id, supplier.id);
-
-  if (idempotencyKey) {
-    saveIdempotencyRecord(db, `portal:${cleanToken}:${idempotencyKey}`, 201, certificate.id);
+  let fileBytes: Uint8Array;
+  if (uploadedBytes) {
+    fileBytes = uploadedBytes;
+  } else {
+    const generated = buildDemoCertificateBytes({
+      standard: standardHint ?? "GOTS",
+      certNumber,
+      issuer,
+      facilityName: supplierCheck.name,
+      validUntil,
+      fileName,
+      mimeType,
+    });
+    fileBytes = generated.bytes;
+    mimeType = generated.mimeType;
+    fileName = generated.fileName;
   }
 
-  pushNotification(db, {
-    orgId: org.id,
-    channel: "whatsapp",
-    severity: status === "expired" ? "critical" : "success",
-    title: `New ${standard} upload from ${supplier.name}`,
-    body: `${extracted.certNumber} (${fileName}) parsed via AI OCR and queued for review.`,
-    href: "/dashboard/certificates",
+  const certId = makeId("cert");
+  const ocrResult = await extractCertificateAndTelemetry({
+    bytes: fileBytes,
+    mimeType,
+    fileName,
+    standardHint,
+    certNumberHint: certNumber || undefined,
+    facilityName: supplierCheck.name,
+    validUntilHint: validUntil || undefined,
+    issuerHint: issuer || undefined,
   });
 
-  appendAuditLog(db, {
-    orgId: org.id,
-    actorId: supplier.id,
-    actorEmail: `portal:${cleanToken}`,
-    actorRole: "supplier_portal",
-    action: "certificate.portal_uploaded",
-    targetType: "certificate",
-    targetId: certificate.id,
-    summary: `Supplier ${supplier.name} uploaded ${standard} (${extracted.certNumber}) via zero-login portal`,
-    ip,
+  const standard: CertificateStandard = standardHint ?? ocrResult.detectedStandard;
+  const extracted = {
+    ...ocrResult.extracted,
+    standard,
+  };
+
+  const stored = await putCertificateBlob({
+    orgId: orgCheck.id,
+    certId,
+    fileName,
+    bytes: fileBytes,
+    mimeType,
   });
 
-  writeDb(db);
+  let outcome:
+    | {
+        kind: "ok";
+        certificate: CertificateDoc;
+        now: string;
+        orgName: string;
+        supplierName: string;
+        alertRecipients: string[];
+      }
+    | { kind: "duplicate"; resourceId: string }
+    | { kind: "no_supplier" }
+    | { kind: "no_org" }
+    | { kind: "quota" };
+
+  try {
+    outcome = await withDbTransaction((db) => {
+      const supplier = db.suppliers.find(
+        (s) => s.uploadToken === cleanToken && !s.deletedAt
+      );
+      if (!supplier) return { kind: "no_supplier" as const };
+
+      const org = db.organizations.find((o) => o.id === supplier.orgId && !o.deletedAt);
+      if (!org) return { kind: "no_org" as const };
+
+      if (idempotencyKey) {
+        const existing = getIdempotencyRecord(db, `portal:${cleanToken}:${idempotencyKey}`);
+        if (existing) {
+          return { kind: "duplicate" as const, resourceId: existing.resourceId };
+        }
+      }
+
+      if (org.quotas.ocrScansUsed >= org.quotas.ocrScansLimit) {
+        return { kind: "quota" as const };
+      }
+
+      const now = new Date().toISOString();
+      const status = daysUntil(extracted.validUntil) < 0 ? "expired" : "pending_review";
+
+      const certificate: CertificateDoc = {
+        id: certId,
+        orgId: org.id,
+        supplierId: supplier.id,
+        standard,
+        certNumber: extracted.certNumber,
+        issuer: extracted.issuer,
+        validFrom: extracted.validFrom || now.slice(0, 10),
+        validUntil: extracted.validUntil,
+        status,
+        fileName,
+        mimeType,
+        fileSizeBytes: stored.fileSizeBytes,
+        sha256: stored.sha256,
+        storageKey: stored.storageKey,
+        storageProvider: stored.provider,
+        source: "whatsapp_portal",
+        extracted,
+        utilityMetrics: ocrResult.utilityMetrics,
+        notes: notes || undefined,
+        createdAt: now,
+        updatedAt: now,
+      };
+
+      db.certificates.unshift(certificate);
+      org.quotas.ocrScansUsed += 1;
+      org.updatedAt = now;
+      supplier.lastUploadAt = now;
+      recomputeSupplierAndStyleStatuses(db, org.id, supplier.id);
+
+      if (idempotencyKey) {
+        saveIdempotencyRecord(db, `portal:${cleanToken}:${idempotencyKey}`, 201, certificate.id);
+      }
+
+      pushNotification(db, {
+        orgId: org.id,
+        channel: "whatsapp",
+        severity: status === "expired" ? "critical" : "success",
+        title: `New ${standard} upload from ${supplier.name}`,
+        body: `${extracted.certNumber} (${fileName}) parsed via AI OCR and queued for review.`,
+        href: "/dashboard/certificates",
+      });
+
+      appendAuditLog(db, {
+        orgId: org.id,
+        actorId: supplier.id,
+        actorEmail: `portal:${cleanToken}`,
+        actorRole: "supplier_portal",
+        action: "certificate.portal_uploaded",
+        targetType: "certificate",
+        targetId: certificate.id,
+        summary: `Supplier ${supplier.name} uploaded ${standard} (${extracted.certNumber}) via zero-login portal`,
+        ip,
+      });
+
+      const alertRecipients = db.users
+        .filter(
+          (u) =>
+            u.orgId === org.id &&
+            !u.deletedAt &&
+            (u.role === "owner" || u.role === "admin")
+        )
+        .map((u) => u.email);
+
+      return {
+        kind: "ok" as const,
+        certificate,
+        now,
+        orgName: org.name,
+        supplierName: supplier.name,
+        alertRecipients,
+      };
+    });
+  } catch (err) {
+    await deleteCertificateBlob(stored.storageKey, stored.provider).catch(() => {});
+    throw err;
+  }
+
+  if (outcome.kind !== "ok") {
+    await deleteCertificateBlob(stored.storageKey, stored.provider).catch(() => {});
+    if (outcome.kind === "duplicate") {
+      return NextResponse.json(
+        {
+          duplicate: true,
+          resourceId: outcome.resourceId,
+          message: "This submission was already processed.",
+        },
+        { status: 200 }
+      );
+    }
+    if (outcome.kind === "quota") {
+      return NextResponse.json(
+        {
+          error:
+            "The requesting buyer has reached their monthly document processing quota. Please contact them directly.",
+        },
+        { status: 429 }
+      );
+    }
+    if (outcome.kind === "no_org") {
+      return NextResponse.json(
+        { error: "Requesting organization is no longer active" },
+        { status: 404 }
+      );
+    }
+    return NextResponse.json(
+      { error: "Upload link not found or expired" },
+      { status: 404 }
+    );
+  }
+
+  const { certificate, now, orgName, supplierName, alertRecipients } = outcome;
+  const remainingDays = daysUntil(certificate.extracted.validUntil);
+  if (certificate.status === "expired" || remainingDays <= 30) {
+    const dashboardUrl = `${getAppUrl()}/dashboard/certificates`;
+    const alertStatus = certificate.status === "expired" ? "expired" : "expiring_soon";
+    try {
+      for (const toEmail of alertRecipients) {
+        const emailResult = await sendCertificateAlertEmail({
+          toEmail,
+          orgName,
+          supplierName,
+          standard: certificate.standard,
+          certNumber: certificate.certNumber,
+          status: alertStatus,
+          validUntil: certificate.validUntil,
+          dashboardUrl,
+        });
+        await recordOutboxEmail({
+          orgId: certificate.orgId,
+          toEmail: emailResult.toEmail,
+          subject: emailResult.subject,
+          template: emailResult.template,
+          htmlBody: emailResult.htmlBody,
+          textBody: emailResult.textBody,
+          provider: emailResult.provider,
+          providerMessageId: emailResult.messageId,
+          previewUrl: emailResult.previewUrl,
+          status: emailResult.status,
+        });
+      }
+    } catch (err) {
+      console.warn(
+        "[TraceRail Portal] Failed to dispatch certificate alert email:",
+        err instanceof Error ? err.message : "unknown error"
+      );
+    }
+  }
+
+  const fileUrl = signCertificateFileUrl({
+    certId: certificate.id,
+    scope: `portal:${cleanToken}`,
+  });
 
   return NextResponse.json(
     {
-      certificate,
+      certificate: {
+        ...certificate,
+        fileUrl,
+      },
       receipt: {
         id: certificate.id,
         standard: certificate.standard,
@@ -328,6 +502,7 @@ export async function POST(
         sha256: certificate.sha256,
         extracted: certificate.extracted,
         submittedAt: now,
+        fileUrl,
       },
     },
     { status: 201 }

@@ -6,12 +6,13 @@ import {
   type PassportPayload,
 } from "@/components/portal/passport-viewer-client";
 import { readDb } from "@/lib/db";
+import { signCertificateFileUrl } from "@/lib/storage";
 import { getAppUrl } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
 
-function loadPassportPayload(id: string): PassportPayload | null {
-  const db = readDb();
+async function loadPassportPayload(id: string): Promise<PassportPayload | null> {
+  const db = await readDb();
   const passport = db.passports.find(
     (p) => p.id.toLowerCase() === id.toLowerCase()
   );
@@ -20,12 +21,20 @@ function loadPassportPayload(id: string): PassportPayload | null {
   const org = db.organizations.find((o) => o.id === passport.orgId && !o.deletedAt);
   if (!org) return null;
 
-  const certificates = db.certificates.filter(
-    (c) =>
-      c.orgId === passport.orgId &&
-      passport.certificateIds.includes(c.id) &&
-      !c.deletedAt
-  );
+  const certificates = db.certificates
+    .filter(
+      (c) =>
+        c.orgId === passport.orgId &&
+        passport.certificateIds.includes(c.id) &&
+        !c.deletedAt
+    )
+    .map((c) => ({
+      ...c,
+      fileUrl: signCertificateFileUrl({
+        certId: c.id,
+        scope: `passport:${passport.id}`,
+      }),
+    }));
 
   const baseUrl = getAppUrl();
   const jsonLd: Record<string, unknown> = {
@@ -90,7 +99,7 @@ export async function generateMetadata({
   params: Promise<{ id: string }>;
 }): Promise<Metadata> {
   const { id } = await params;
-  const data = loadPassportPayload(id);
+  const data = await loadPassportPayload(id);
   if (!data) {
     return {
       title: `Passport ${id} Not Found`,
@@ -114,7 +123,7 @@ export default async function PassportPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
-  const initialData = loadPassportPayload(id);
+  const initialData = await loadPassportPayload(id);
 
   return (
     <div className="min-h-screen flex flex-col bg-[var(--bg-100)] text-[var(--fg-100)]">

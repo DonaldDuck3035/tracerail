@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { readDb } from "@/lib/db";
 import { sanitizeText } from "@/lib/security";
+import { signCertificateFileUrl } from "@/lib/storage";
 import { computeCertStatus, getAppUrl } from "@/lib/utils";
 
 export async function GET(
@@ -13,7 +14,7 @@ export async function GET(
     return NextResponse.json({ error: "Invalid passport ID" }, { status: 400 });
   }
 
-  const db = readDb();
+  const db = await readDb();
   const passport = db.passports.find((p) => p.id === cleanId);
   if (!passport) {
     return NextResponse.json(
@@ -54,6 +55,10 @@ export async function GET(
       sha256: c.sha256,
       fileName: c.fileName,
       fileSizeBytes: c.fileSizeBytes,
+      fileUrl: signCertificateFileUrl({
+        certId: c.id,
+        scope: `passport:${passport.id}`,
+      }),
       extracted: {
         scopeSummary: c.extracted.scopeSummary,
       },

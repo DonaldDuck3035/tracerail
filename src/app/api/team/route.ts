@@ -5,26 +5,30 @@ import {
   appendAuditLog,
   makeId,
   pushNotification,
-  readDb,
+  recordOutboxEmail,
   toSafeUser,
+  withDbTransaction,
   withOrgScope,
-  writeDb,
 } from "@/lib/db";
+import { sendTeamInviteEmail } from "@/lib/email";
 import {
   getClientIp,
   isValidEmail,
   sanitizeText,
+  sha256Hex,
   verifySameOrigin,
 } from "@/lib/security";
 import type { User, UserRole } from "@/lib/types";
+import { getAppUrl } from "@/lib/utils";
 
 const VALID_ROLES = new Set<UserRole>(["owner", "admin", "member", "auditor"]);
+const INVITE_TTL_MS = 72 * 60 * 60 * 1000; // 72 hours
 
 export async function GET(req: NextRequest) {
   const auth = await requireAuth(req);
   if ("error" in auth) return auth.error;
 
-  const scope = withOrgScope(auth.session.orgId);
+  const scope = await withOrgScope(auth.session.orgId);
   const users = scope.users.map(toSafeUser);
   return NextResponse.json({ users });
 }
@@ -63,54 +67,123 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  const db = readDb();
-  const exists = db.users.some((u) => u.email.toLowerCase() === email && !u.deletedAt);
-  if (exists) {
+  // Generate unpredictable one-time initial password hash (user activates via 72h token)
+  const tempPassword = crypto.randomBytes(18).toString("base64url");
+  const passwordHash = hashPassword(tempPassword);
+  const rawToken = crypto.randomBytes(24).toString("hex");
+  const tokenHash = sha256Hex(rawToken);
+  const ip = getClientIp(req);
+
+  const outcome = await withDbTransaction((db) => {
+    const exists = db.users.some((u) => u.email.toLowerCase() === email && !u.deletedAt);
+    if (exists) {
+      return { kind: "conflict" as const };
+    }
+
+    const org = db.organizations.find((o) => o.id === auth.session.orgId && !o.deletedAt);
+    if (!org) {
+      return { kind: "no_org" as const };
+    }
+
+    const now = new Date().toISOString();
+    const expiresAt = new Date(Date.now() + INVITE_TTL_MS).toISOString();
+    const newUser: User = {
+      id: makeId("usr"),
+      orgId: org.id,
+      name,
+      email,
+      passwordHash,
+      role,
+      title,
+      emailVerified: false,
+      createdAt: now,
+    };
+
+    db.users.push(newUser);
+    db.passwordResetTokens.push({
+      id: makeId("rst"),
+      userId: newUser.id,
+      tokenHash,
+      expiresAt,
+      createdAt: now,
+    });
+
+    pushNotification(db, {
+      orgId: org.id,
+      channel: "email",
+      severity: "info",
+      title: `Invited ${name} (${role})`,
+      body: `Workspace invitation prepared for ${email}. They can activate access via their 72-hour activation link.`,
+      href: "/dashboard/settings",
+    });
+
+    appendAuditLog(db, {
+      orgId: org.id,
+      actorId: auth.session.userId,
+      actorEmail: auth.session.email,
+      actorRole: auth.session.role,
+      action: "team.member_invited",
+      targetType: "user",
+      targetId: newUser.id,
+      summary: `Invited ${email} with role ${role}`,
+      ip,
+    });
+
+    return { kind: "ok" as const, newUser, org };
+  });
+
+  if (outcome.kind === "conflict") {
     return NextResponse.json(
       { error: "A user with this email already exists" },
       { status: 409 }
     );
   }
+  if (outcome.kind === "no_org") {
+    return NextResponse.json({ error: "Organization not found" }, { status: 404 });
+  }
 
-  // Generate unpredictable one-time initial password hash (user resets via email link)
-  const tempPassword = crypto.randomBytes(18).toString("base64url");
-  const newUser: User = {
-    id: makeId("usr"),
-    orgId: auth.session.orgId,
-    name,
-    email,
-    passwordHash: hashPassword(tempPassword),
-    role,
-    title,
-    emailVerified: false,
-    createdAt: new Date().toISOString(),
-  };
+  const { newUser, org } = outcome;
+  const relativePreviewUrl = `/auth?tab=reset&token=${encodeURIComponent(rawToken)}`;
+  const activateUrl = `${getAppUrl()}${relativePreviewUrl}`;
 
-  db.users.push(newUser);
+  try {
+    const emailResult = await sendTeamInviteEmail({
+      toEmail: newUser.email,
+      userName: newUser.name,
+      inviterName: auth.session.name,
+      orgName: org.name,
+      role: newUser.role,
+      activateUrl,
+    });
+    await recordOutboxEmail({
+      orgId: org.id,
+      toEmail: emailResult.toEmail,
+      subject: emailResult.subject,
+      template: emailResult.template,
+      htmlBody: emailResult.htmlBody,
+      textBody: emailResult.textBody,
+      provider: emailResult.provider,
+      providerMessageId: emailResult.messageId,
+      previewUrl: emailResult.previewUrl,
+      status: emailResult.status,
+    });
+  } catch (err) {
+    console.warn(
+      "[TraceRail Team] Failed to dispatch invite email:",
+      err instanceof Error ? err.message : "unknown error"
+    );
+  }
 
-  pushNotification(db, {
-    orgId: auth.session.orgId,
-    channel: "email",
-    severity: "info",
-    title: `Invited ${name} (${role})`,
-    body: `Workspace invitation prepared for ${email}. They can activate access via password reset.`,
-    href: "/dashboard/settings",
-  });
+  const includePreview =
+    process.env.NODE_ENV !== "production" || org.id === "org_apex_knitwear";
 
-  appendAuditLog(db, {
-    orgId: auth.session.orgId,
-    actorId: auth.session.userId,
-    actorEmail: auth.session.email,
-    actorRole: auth.session.role,
-    action: "team.member_invited",
-    targetType: "user",
-    targetId: newUser.id,
-    summary: `Invited ${email} with role ${role}`,
-    ip: getClientIp(req),
-  });
-  writeDb(db);
-
-  return NextResponse.json({ user: toSafeUser(newUser) }, { status: 201 });
+  return NextResponse.json(
+    {
+      user: toSafeUser(newUser),
+      ...(includePreview ? { invitePreviewUrl: relativePreviewUrl } : {}),
+    },
+    { status: 201 }
+  );
 }
 
 export async function PATCH(req: NextRequest) {
@@ -137,41 +210,51 @@ export async function PATCH(req: NextRequest) {
     );
   }
 
-  const db = readDb();
-  const target = db.users.find(
-    (u) => u.id === userId && u.orgId === auth.session.orgId && !u.deletedAt
-  );
-  if (!target) {
+  const ip = getClientIp(req);
+  const outcome = await withDbTransaction((db) => {
+    const target = db.users.find(
+      (u) => u.id === userId && u.orgId === auth.session.orgId && !u.deletedAt
+    );
+    if (!target) {
+      return { kind: "not_found" as const };
+    }
+
+    if (target.role === "owner" && role !== "owner") {
+      const activeOwners = db.users.filter(
+        (u) => u.orgId === auth.session.orgId && u.role === "owner" && !u.deletedAt
+      );
+      if (activeOwners.length <= 1) {
+        return { kind: "last_owner" as const };
+      }
+    }
+
+    const previousRole = target.role;
+    target.role = role;
+
+    appendAuditLog(db, {
+      orgId: auth.session.orgId,
+      actorId: auth.session.userId,
+      actorEmail: auth.session.email,
+      actorRole: auth.session.role,
+      action: "team.role_changed",
+      targetType: "user",
+      targetId: target.id,
+      summary: `Changed role for ${target.email} from ${previousRole} to ${role}`,
+      ip,
+    });
+
+    return { kind: "ok" as const, target };
+  });
+
+  if (outcome.kind === "not_found") {
     return NextResponse.json({ error: "Team member not found" }, { status: 404 });
   }
-
-  if (target.role === "owner" && role !== "owner") {
-    const activeOwners = db.users.filter(
-      (u) => u.orgId === auth.session.orgId && u.role === "owner" && !u.deletedAt
+  if (outcome.kind === "last_owner") {
+    return NextResponse.json(
+      { error: "Cannot demote the last active owner of this workspace" },
+      { status: 400 }
     );
-    if (activeOwners.length <= 1) {
-      return NextResponse.json(
-        { error: "Cannot demote the last active owner of this workspace" },
-        { status: 400 }
-      );
-    }
   }
 
-  const previousRole = target.role;
-  target.role = role;
-
-  appendAuditLog(db, {
-    orgId: auth.session.orgId,
-    actorId: auth.session.userId,
-    actorEmail: auth.session.email,
-    actorRole: auth.session.role,
-    action: "team.role_changed",
-    targetType: "user",
-    targetId: target.id,
-    summary: `Changed role for ${target.email} from ${previousRole} to ${role}`,
-    ip: getClientIp(req),
-  });
-  writeDb(db);
-
-  return NextResponse.json({ user: toSafeUser(target) });
+  return NextResponse.json({ user: toSafeUser(outcome.target) });
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useMemo } from "react";
+import React, { useEffect } from "react";
 import { AlertCircle, CheckCircle2, Info, ShieldAlert, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { CertificateStatus, StyleStatus, UserRole } from "@/lib/types";
@@ -439,97 +439,7 @@ export function ReadOnlyNotice({
   );
 }
 
-/**
- * Deterministic inline SVG QR-style matrix for passport cards inside the console.
- */
-export function QrMatrixSvg({
-  value,
-  size = 120,
-  className,
-}: {
-  value: string;
-  size?: number;
-  className?: string;
-}) {
-  const modules = 21;
-  const cells = useMemo(() => {
-    const grid: boolean[][] = Array.from({ length: modules }, () =>
-      Array.from({ length: modules }, () => false)
-    );
-
-    const drawFinder = (r0: number, c0: number) => {
-      for (let r = 0; r < 7; r += 1) {
-        for (let c = 0; c < 7; c += 1) {
-          const edge = r === 0 || r === 6 || c === 0 || c === 6;
-          const core = r >= 2 && r <= 4 && c >= 2 && c <= 4;
-          grid[r0 + r][c0 + c] = edge || core;
-        }
-      }
-    };
-
-    drawFinder(0, 0);
-    drawFinder(0, modules - 7);
-    drawFinder(modules - 7, 0);
-
-    let seed = 2166136261;
-    for (let i = 0; i < value.length; i += 1) {
-      seed ^= value.charCodeAt(i);
-      seed = Math.imul(seed, 16777619);
-    }
-
-    const nextBit = (r: number, c: number) => {
-      seed ^= (r * 31 + c * 17) & 0xff;
-      seed = Math.imul(seed ^ (seed >>> 13), 1597334677);
-      return ((seed >>> 24) & 1) === 1;
-    };
-
-    for (let r = 0; r < modules; r += 1) {
-      for (let c = 0; c < modules; c += 1) {
-        const inTopLeft = r < 8 && c < 8;
-        const inTopRight = r < 8 && c >= modules - 8;
-        const inBottomLeft = r >= modules - 8 && c < 8;
-        if (inTopLeft || inTopRight || inBottomLeft) continue;
-        if (r === 6 || c === 6) {
-          grid[r][c] = (r + c) % 2 === 0;
-        } else {
-          grid[r][c] = nextBit(r, c);
-        }
-      }
-    }
-
-    const rects: { x: number; y: number }[] = [];
-    for (let r = 0; r < modules; r += 1) {
-      for (let c = 0; c < modules; c += 1) {
-        if (grid[r][c]) rects.push({ x: c, y: r });
-      }
-    }
-    return rects;
-  }, [value]);
-
-  return (
-    <svg
-      width={size}
-      height={size}
-      viewBox={`-2 -2 ${modules + 4} ${modules + 4}`}
-      role="img"
-      aria-label={`QR verification code for ${value}`}
-      className={cn("rounded-xs bg-[#fffbf5] p-1.5 border border-[var(--border-100)]", className)}
-    >
-      <rect x="-2" y="-2" width={modules + 4} height={modules + 4} fill="#fffbf5" />
-      {cells.map((cell) => (
-        <rect
-          key={`${cell.x}-${cell.y}`}
-          x={cell.x}
-          y={cell.y}
-          width="0.96"
-          height="0.96"
-          rx="0.08"
-          fill="#151414"
-        />
-      ))}
-    </svg>
-  );
-}
+export { QrMatrixSvg } from "@/components/portal/qr-svg";
 
 export async function copyToClipboard(text: string): Promise<boolean> {
   try {

@@ -86,6 +86,43 @@ export interface PasswordResetToken {
   createdAt: string;
 }
 
+export interface EmailVerificationToken {
+  id: string;
+  userId: string;
+  tokenHash: string;
+  expiresAt: string;
+  usedAt?: string;
+  createdAt: string;
+}
+
+export interface OutboxEmail {
+  id: string;
+  orgId?: string;
+  toEmail: string;
+  subject: string;
+  template: string;
+  htmlBody: string;
+  textBody: string;
+  provider: "resend" | "local_outbox";
+  providerMessageId?: string;
+  previewUrl?: string;
+  status: "sent" | "queued_local" | "failed";
+  createdAt: string;
+}
+
+export interface UtilityTelemetryMetrics {
+  periodLabel?: string;
+  unitsProduced: number;
+  totalWaterLiters: number;
+  recycledWaterPercent: number;
+  totalEnergyKwh: number;
+  totalGasM3: number;
+  waterLitersPerUnit: number;
+  energyKwhPerUnit: number;
+  estimatedCo2eKgPerUnit: number;
+  rowCount: number;
+}
+
 export interface Supplier {
   id: string;
   orgId: string;
@@ -127,10 +164,13 @@ export interface ExtractedCertData {
   certNumber: string;
   standard: CertificateStandard;
   facilityName: string;
+  validFrom?: string;
   validUntil: string;
   issuer: string;
   scopeSummary: string;
   confidence: number;
+  extractionEngine?: "ai_vision" | "pdf_text" | "spreadsheet_telemetry" | "metadata_fallback";
+  warnings?: string[];
 }
 
 export interface CertificateDoc {
@@ -148,8 +188,12 @@ export interface CertificateDoc {
   mimeType: string;
   fileSizeBytes: number;
   sha256: string;
+  storageKey?: string;
+  storageProvider?: "vercel_blob" | "local_disk";
+  fileUrl?: string;
   source: "dashboard" | "whatsapp_portal" | "demo_seed";
   extracted: ExtractedCertData;
+  utilityMetrics?: UtilityTelemetryMetrics;
   notes?: string;
   reviewedBy?: string;
   createdAt: string;
@@ -260,6 +304,7 @@ export interface DatabaseSchema {
   organizations: Organization[];
   users: User[];
   passwordResetTokens: PasswordResetToken[];
+  emailVerificationTokens?: EmailVerificationToken[];
   suppliers: Supplier[];
   styles: StyleOrder[];
   certificates: CertificateDoc[];
@@ -269,6 +314,7 @@ export interface DatabaseSchema {
   notifications: NotificationItem[];
   auditLogs: AuditLogEntry[];
   idempotencyKeys: Record<string, { createdAt: string; responseStatus: number; resourceId: string }>;
+  emailOutbox?: OutboxEmail[];
 }
 
 export interface SessionPayload {

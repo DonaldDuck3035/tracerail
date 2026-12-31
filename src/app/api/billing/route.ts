@@ -1,7 +1,7 @@
 import crypto from "crypto";
 import { NextResponse, type NextRequest } from "next/server";
 import { requireAuth } from "@/lib/auth";
-import { appendAuditLog, makeId, readDb, withOrgScope, writeDb } from "@/lib/db";
+import { appendAuditLog, makeId, readDb, withDbTransaction, withOrgScope } from "@/lib/db";
 import {
   getClientIp,
   sanitizeText,
@@ -26,7 +26,7 @@ export async function GET(req: NextRequest) {
   const auth = await requireAuth(req);
   if ("error" in auth) return auth.error;
 
-  const scope = withOrgScope(auth.session.orgId);
+  const scope = await withOrgScope(auth.session.orgId);
   if (!scope.org) {
     return NextResponse.json({ error: "Organization not found" }, { status: 404 });
   }
@@ -75,29 +75,32 @@ export async function POST(req: NextRequest) {
     const nextMode: BillingMode =
       body.mode === "live" || body.billingMode === "live" ? "live" : "test";
 
-    const db = readDb();
-    const org = db.organizations.find(
-      (o) => o.id === auth.session.orgId && !o.deletedAt
-    );
+    const org = await withDbTransaction((db) => {
+      const target = db.organizations.find(
+        (o) => o.id === auth.session.orgId && !o.deletedAt
+      );
+      if (!target) return null;
+
+      target.billingMode = nextMode;
+      target.updatedAt = new Date().toISOString();
+
+      appendAuditLog(db, {
+        orgId: target.id,
+        actorId: auth.session.userId,
+        actorEmail: auth.session.email,
+        actorRole: auth.session.role,
+        action: "billing.mode_changed",
+        targetType: "organization",
+        targetId: target.id,
+        summary: `Switched billing mode to ${nextMode.toUpperCase()}`,
+        ip,
+      });
+      return target;
+    });
+
     if (!org) {
       return NextResponse.json({ error: "Organization not found" }, { status: 404 });
     }
-
-    org.billingMode = nextMode;
-    org.updatedAt = new Date().toISOString();
-
-    appendAuditLog(db, {
-      orgId: org.id,
-      actorId: auth.session.userId,
-      actorEmail: auth.session.email,
-      actorRole: auth.session.role,
-      action: "billing.mode_changed",
-      targetType: "organization",
-      targetId: org.id,
-      summary: `Switched billing mode to ${nextMode.toUpperCase()}`,
-      ip,
-    });
-    writeDb(db);
 
     return NextResponse.json({ org, billingMode: org.billingMode });
   }
@@ -115,7 +118,7 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const db = readDb();
+    const db = await readDb();
     const org = db.organizations.find(
       (o) => o.id === auth.session.orgId && !o.deletedAt
     );
@@ -147,7 +150,7 @@ export async function POST(req: NextRequest) {
     const timestamp = String(Math.floor(Date.now() / 1000));
     const signatureHeader = signWebhookPayload(rawBody, timestamp);
 
-    const result = processSignedWebhookRequest({
+    const result = await processSignedWebhookRequest({
       rawBody,
       signatureHeader,
       idempotencyKeyHeader: idempotencyKey,
@@ -178,14 +181,6 @@ export async function POST(req: NextRequest) {
         ? "export_lc"
         : "bank_transfer";
 
-    const db = readDb();
-    const org = db.organizations.find(
-      (o) => o.id === auth.session.orgId && !o.deletedAt
-    );
-    if (!org) {
-      return NextResponse.json({ error: "Organization not found" }, { status: 404 });
-    }
-
     const spec = PLAN_CATALOG[plan];
     const amount = currency === "USD" ? spec.priceUsd : spec.priceBdt;
     if (amount <= 0) {
@@ -195,42 +190,54 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const now = Date.now();
-    const invoiceNumber = `TR-INV-${new Date().getFullYear()}-${String(
-      Math.floor(1000 + Math.random() * 9000)
-    )}`;
-    const reference =
-      sanitizeText(body.reference, 80) ||
-      `${currency === "BDT" ? "RTGS" : "LC"}-${crypto.randomBytes(3).toString("hex").toUpperCase()}`;
+    const invoice = await withDbTransaction((db) => {
+      const org = db.organizations.find(
+        (o) => o.id === auth.session.orgId && !o.deletedAt
+      );
+      if (!org) return null;
 
-    const invoice: Invoice = {
-      id: makeId("inv"),
-      orgId: org.id,
-      invoiceNumber,
-      plan,
-      currency,
-      amount,
-      status: "pending_transfer",
-      method,
-      mode: org.billingMode,
-      reference,
-      issuedAt: new Date(now).toISOString(),
-      dueAt: new Date(now + 30 * 86_400_000).toISOString(),
-    };
+      const now = Date.now();
+      const invoiceNumber = `TR-INV-${new Date().getFullYear()}-${String(
+        Math.floor(1000 + Math.random() * 9000)
+      )}`;
+      const reference =
+        sanitizeText(body.reference, 80) ||
+        `${currency === "BDT" ? "RTGS" : "LC"}-${crypto.randomBytes(3).toString("hex").toUpperCase()}`;
 
-    db.invoices.unshift(invoice);
-    appendAuditLog(db, {
-      orgId: org.id,
-      actorId: auth.session.userId,
-      actorEmail: auth.session.email,
-      actorRole: auth.session.role,
-      action: "billing.invoice_created",
-      targetType: "invoice",
-      targetId: invoice.id,
-      summary: `Generated ${invoice.invoiceNumber} for ${plan} (${currency} ${amount.toLocaleString("en-US")}) via ${method}`,
-      ip,
+      const nextInvoice: Invoice = {
+        id: makeId("inv"),
+        orgId: org.id,
+        invoiceNumber,
+        plan,
+        currency,
+        amount,
+        status: "pending_transfer",
+        method,
+        mode: org.billingMode,
+        reference,
+        issuedAt: new Date(now).toISOString(),
+        dueAt: new Date(now + 30 * 86_400_000).toISOString(),
+      };
+
+      db.invoices.unshift(nextInvoice);
+      appendAuditLog(db, {
+        orgId: org.id,
+        actorId: auth.session.userId,
+        actorEmail: auth.session.email,
+        actorRole: auth.session.role,
+        action: "billing.invoice_created",
+        targetType: "invoice",
+        targetId: nextInvoice.id,
+        summary: `Generated ${nextInvoice.invoiceNumber} for ${plan} (${currency} ${amount.toLocaleString("en-US")}) via ${method}`,
+        ip,
+      });
+
+      return nextInvoice;
     });
-    writeDb(db);
+
+    if (!invoice) {
+      return NextResponse.json({ error: "Organization not found" }, { status: 404 });
+    }
 
     return NextResponse.json({ invoice }, { status: 201 });
   }

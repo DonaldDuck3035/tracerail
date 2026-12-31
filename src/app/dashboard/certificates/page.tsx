@@ -1,12 +1,20 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
+  AlertTriangle,
   CheckCircle2,
+  Download,
+  Droplets,
+  ExternalLink,
   FileCheck2,
+  Leaf,
+  Loader2,
+  Recycle,
   ScanLine,
   Upload,
   XCircle,
+  Zap,
 } from "lucide-react";
 import { CfButton, PillTabs } from "@/components/cf/primitives";
 import { useAuth } from "@/components/cf/auth-provider";
@@ -26,9 +34,40 @@ import {
   SkeletonBlock,
 } from "@/components/dashboard/ui";
 import { formatDate } from "@/lib/utils";
-import type { CertificateDoc, CertificateStandard, StyleOrder, Supplier } from "@/lib/types";
+import type {
+  CertificateDoc,
+  CertificateStandard,
+  StyleOrder,
+  Supplier,
+  UtilityTelemetryMetrics,
+} from "@/lib/types";
 
 type FilterTab = "all" | "verified" | "expiring" | "expired" | "pending_review";
+
+interface ExtractPreviewState {
+  engine?: string;
+  confidence?: number;
+  warnings?: string[];
+  utilityMetrics?: UtilityTelemetryMetrics;
+}
+
+const VALID_STANDARDS = new Set<CertificateStandard>([
+  "GOTS",
+  "GRS",
+  "RCS",
+  "OEKO-TEX",
+  "ZDHC-MRSL",
+  "ISO-14001",
+  "UTILITY-LOG",
+]);
+
+function isSafeHref(url: string): boolean {
+  return /^(\/(?!\/)|https?:\/\/)/i.test(url);
+}
+
+function appendDownloadParam(url: string): string {
+  return url.includes("?") ? `${url}&download=1` : `${url}?download=1`;
+}
 
 function unwrapArray<T>(payload: unknown, key: string): T[] {
   if (Array.isArray(payload)) return payload as T[];
@@ -38,6 +77,15 @@ function unwrapArray<T>(payload: unknown, key: string): T[] {
     if (Array.isArray(rec.items)) return rec.items as T[];
   }
   return [];
+}
+
+function parseUtilityMetrics(value: unknown): UtilityTelemetryMetrics | undefined {
+  if (!value || typeof value !== "object") return undefined;
+  const rec = value as Record<string, unknown>;
+  if (typeof rec.waterLitersPerUnit !== "number" || !Number.isFinite(rec.waterLitersPerUnit)) {
+    return undefined;
+  }
+  return rec as unknown as UtilityTelemetryMetrics;
 }
 
 export default function CertificatesPage() {
@@ -62,7 +110,11 @@ export default function CertificatesPage() {
   const [issuer, setIssuer] = useState("Control Union Certifications");
   const [validUntil, setValidUntil] = useState("2027-09-30");
   const [fileName, setFileName] = useState("renewal-certificate-2027.pdf");
+  const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [extracting, setExtracting] = useState(false);
+  const [extractPreview, setExtractPreview] = useState<ExtractPreviewState | null>(null);
   const [notes, setNotes] = useState("");
+  const extractSeqRef = useRef(0);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -119,6 +171,21 @@ export default function CertificatesPage() {
     return c.status === filter;
   });
 
+  const resetUploadModalState = () => {
+    extractSeqRef.current += 1;
+    setExtracting(false);
+    setSelectedFile(null);
+    setExtractPreview(null);
+    setFileName("renewal-certificate-2027.pdf");
+    setCertNumber("");
+    setNotes("");
+  };
+
+  const closeUploadModal = () => {
+    setModalOpen(false);
+    resetUploadModalState();
+  };
+
   const handleReview = async (cert: CertificateDoc, status: "verified" | "rejected") => {
     setBanner(null);
     setActingId(cert.id);
@@ -150,31 +217,52 @@ export default function CertificatesPage() {
     setBanner(null);
     setSubmitting(true);
     try {
-      const res = await fetch("/api/certificates", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          supplierId,
-          styleId: styleId || undefined,
-          standard,
-          certNumber: certNumber.trim() || `${standard}-${Math.floor(10000 + Math.random() * 89999)}`,
-          issuer: issuer.trim(),
-          validUntil,
-          fileName: fileName.trim() || "certificate.pdf",
-          notes: notes.trim() || undefined,
-        }),
-      });
+      let res: Response;
+      if (selectedFile) {
+        const formData = new FormData();
+        formData.append("file", selectedFile);
+        formData.append("supplierId", supplierId);
+        if (styleId) formData.append("styleId", styleId);
+        formData.append("standard", standard);
+        if (certNumber.trim()) formData.append("certNumber", certNumber.trim());
+        formData.append("issuer", issuer.trim());
+        formData.append("validUntil", validUntil);
+        if (notes.trim()) formData.append("notes", notes.trim());
+        res = await fetch("/api/certificates", {
+          method: "POST",
+          body: formData,
+        });
+      } else {
+        res = await fetch("/api/certificates", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            supplierId,
+            styleId: styleId || undefined,
+            standard,
+            certNumber: certNumber.trim() || `${standard}-${Math.floor(10000 + Math.random() * 89999)}`,
+            issuer: issuer.trim(),
+            validUntil,
+            fileName: fileName.trim() || "certificate.pdf",
+            notes: notes.trim() || undefined,
+          }),
+        });
+      }
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
         setBanner({ tone: "error", message: extractErrorMessage(data, "Failed to upload certificate.") });
         return;
       }
-      setModalOpen(false);
-      setCertNumber("");
-      setNotes("");
+      const savedEngine =
+        data && typeof data === "object" && data.certificate?.extracted?.extractionEngine
+          ? String(data.certificate.extracted.extractionEngine)
+          : undefined;
+      closeUploadModal();
       setBanner({
         tone: "success",
-        message: "Certificate ingested with SHA-256 hash and AI OCR field extraction preview.",
+        message: savedEngine
+          ? `Certificate ingested with SHA-256 hash (${savedEngine} extraction).`
+          : "Certificate ingested with SHA-256 hash and extracted field preview.",
       });
       await load();
     } catch {
@@ -184,12 +272,122 @@ export default function CertificatesPage() {
     }
   };
 
-  const handleFilePick = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (file) setFileName(file.name);
+  const handleFilePick = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0] ?? null;
+    extractSeqRef.current += 1;
+    const reqSeq = extractSeqRef.current;
+
+    if (!file) {
+      setSelectedFile(null);
+      setExtractPreview(null);
+      setExtracting(false);
+      setFileName("renewal-certificate-2027.pdf");
+      return;
+    }
+
+    setSelectedFile(file);
+    setFileName(file.name);
+    setExtractPreview(null);
+    setExtracting(true);
+
+    try {
+      const formData = new FormData();
+      formData.append("file", file);
+      formData.append("standard", standard);
+      if (supplierId) formData.append("supplierId", supplierId);
+
+      const res = await fetch("/api/certificates/extract", {
+        method: "POST",
+        body: formData,
+      });
+      const data = (await res.json().catch(() => ({}))) as Record<string, unknown>;
+      if (reqSeq !== extractSeqRef.current) return;
+
+      if (!res.ok) {
+        setExtractPreview({
+          warnings: [
+            extractErrorMessage(
+              data,
+              "Automatic field extraction unavailable — review fields manually before saving."
+            ),
+          ],
+        });
+        return;
+      }
+
+      const extractedObj = (
+        data.extracted && typeof data.extracted === "object" ? data.extracted : data
+      ) as Record<string, unknown>;
+
+      const detectedStd =
+        typeof extractedObj.standard === "string"
+          ? (extractedObj.standard as CertificateStandard)
+          : undefined;
+      if (detectedStd && VALID_STANDARDS.has(detectedStd)) {
+        setStandard(detectedStd);
+      }
+
+      if (typeof extractedObj.certNumber === "string" && extractedObj.certNumber.trim()) {
+        setCertNumber(extractedObj.certNumber.trim());
+      }
+      if (typeof extractedObj.issuer === "string" && extractedObj.issuer.trim()) {
+        setIssuer(extractedObj.issuer.trim());
+      }
+      if (typeof extractedObj.validUntil === "string" && /^\d{4}-\d{2}-\d{2}/.test(extractedObj.validUntil.trim())) {
+        setValidUntil(extractedObj.validUntil.trim().slice(0, 10));
+      }
+
+      const rawWarnings = [
+        ...(Array.isArray(extractedObj.warnings) ? extractedObj.warnings : []),
+        ...(Array.isArray(data.warnings) ? data.warnings : []),
+      ].filter((w): w is string => typeof w === "string" && w.trim().length > 0);
+      const uniqueWarnings = Array.from(new Set(rawWarnings));
+
+      const engine =
+        typeof extractedObj.extractionEngine === "string"
+          ? extractedObj.extractionEngine
+          : typeof data.extractionEngine === "string"
+            ? data.extractionEngine
+            : typeof data.engine === "string"
+              ? data.engine
+              : undefined;
+
+      const confidence =
+        typeof extractedObj.confidence === "number"
+          ? extractedObj.confidence
+          : typeof data.confidence === "number"
+            ? data.confidence
+            : undefined;
+
+      const utilityMetrics = parseUtilityMetrics(
+        data.utilityMetrics ?? extractedObj.utilityMetrics
+      );
+
+      setExtractPreview({
+        engine,
+        confidence,
+        warnings: uniqueWarnings.length > 0 ? uniqueWarnings : undefined,
+        utilityMetrics,
+      });
+    } catch {
+      if (reqSeq !== extractSeqRef.current) return;
+      setExtractPreview({
+        warnings: [
+          "Automatic field extraction unavailable — you can still enter fields manually and submit.",
+        ],
+      });
+    } finally {
+      if (reqSeq === extractSeqRef.current) {
+        setExtracting(false);
+      }
+    }
   };
 
   const selectedSupplier = suppliers.find((s) => s.id === supplierId);
+  const previewConfidencePct =
+    typeof extractPreview?.confidence === "number"
+      ? Math.round(extractPreview.confidence * 100)
+      : null;
 
   return (
     <div className="space-y-6">
@@ -249,6 +447,13 @@ export default function CertificatesPage() {
           {visible.map((cert) => {
             const sup = suppliers.find((s) => s.id === cert.supplierId);
             const confidencePct = Math.round((cert.extracted?.confidence ?? 0.9) * 100);
+            const rawFileUrl =
+              cert.fileUrl && isSafeHref(cert.fileUrl)
+                ? cert.fileUrl
+                : `/api/certificates/${encodeURIComponent(cert.id)}/file`;
+            const downloadFileUrl = appendDownloadParam(rawFileUrl);
+            const metrics = cert.utilityMetrics;
+
             return (
               <SectionPanel key={cert.id} bodyClassName="p-5">
                 <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
@@ -261,9 +466,14 @@ export default function CertificatesPage() {
                       <span className="font-mono text-xs font-medium text-[var(--fg-200)]">
                         {cert.certNumber}
                       </span>
-                      <span className="font-mono text-[11px] text-[var(--status-emerald)]">
+                      <span className="font-mono text-[11px] tabular-nums text-[var(--status-emerald)]">
                         OCR {confidencePct}%
                       </span>
+                      {cert.extracted?.extractionEngine && (
+                        <span className="rounded-full border border-dashed border-[var(--border-100)] bg-[var(--bg-200)] px-2 py-0.5 font-mono text-[10px] text-[var(--fg-300)]">
+                          {cert.extracted.extractionEngine}
+                        </span>
+                      )}
                     </div>
 
                     <div className="grid grid-cols-1 gap-2 text-xs sm:grid-cols-3">
@@ -291,6 +501,27 @@ export default function CertificatesPage() {
                       </div>
                     </div>
 
+                    {metrics && (
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="inline-flex items-center gap-1.5 rounded-sm border border-dashed border-[var(--border-100)] bg-[var(--bg-200)] px-2.5 py-1 font-mono text-[11px] tabular-nums text-[var(--fg-100)]">
+                          <Droplets className="h-3 w-3 shrink-0 text-[var(--status-blue)]" />
+                          {metrics.waterLitersPerUnit.toFixed(1)} L/unit
+                        </span>
+                        <span className="inline-flex items-center gap-1.5 rounded-sm border border-dashed border-[var(--border-100)] bg-[var(--bg-200)] px-2.5 py-1 font-mono text-[11px] tabular-nums text-[var(--fg-100)]">
+                          <Zap className="h-3 w-3 shrink-0 text-[var(--status-amber)]" />
+                          {metrics.energyKwhPerUnit.toFixed(2)} kWh/unit
+                        </span>
+                        <span className="inline-flex items-center gap-1.5 rounded-sm border border-dashed border-[var(--border-100)] bg-[var(--bg-200)] px-2.5 py-1 font-mono text-[11px] tabular-nums text-[var(--fg-100)]">
+                          <Leaf className="h-3 w-3 shrink-0 text-[var(--status-emerald)]" />
+                          {metrics.estimatedCo2eKgPerUnit.toFixed(2)} kg CO₂e/unit
+                        </span>
+                        <span className="inline-flex items-center gap-1.5 rounded-sm border border-dashed border-[var(--border-100)] bg-[var(--bg-200)] px-2.5 py-1 font-mono text-[11px] tabular-nums text-[var(--fg-100)]">
+                          <Recycle className="h-3 w-3 shrink-0 text-[var(--fg-300)]" />
+                          {metrics.recycledWaterPercent.toFixed(0)}% recycled
+                        </span>
+                      </div>
+                    )}
+
                     <div className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-sm border border-dashed border-[var(--border-100)] bg-[var(--bg-200)] px-3 py-2 text-[11px] font-mono text-[var(--fg-300)]">
                       <span className="truncate max-w-[260px]">File: {cert.fileName}</span>
                       <span className="truncate max-w-[220px]">
@@ -304,10 +535,29 @@ export default function CertificatesPage() {
                     )}
                   </div>
 
-                  {/* Verify / Reject Controls */}
+                  {/* Evidence File Links & Verify / Reject Controls */}
                   <div className="flex flex-wrap items-center gap-2 shrink-0 lg:flex-col lg:items-end">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <a
+                        href={rawFileUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex h-[34px] items-center justify-center gap-2 rounded-full border border-[var(--border-100)] bg-transparent px-4 text-xs font-medium tracking-[-0.01em] text-[var(--fg-100)] backdrop-blur-md transition-all duration-150 select-none hover:border-[var(--accent-100)] hover:bg-[rgba(255,94,31,0.06)] hover:text-[var(--accent-100)] active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-100)] whitespace-nowrap"
+                      >
+                        <ExternalLink className="h-3.5 w-3.5" />
+                        View
+                      </a>
+                      <a
+                        href={downloadFileUrl}
+                        download={cert.fileName || `${cert.id}.pdf`}
+                        className="inline-flex h-[34px] items-center justify-center gap-2 rounded-full border border-[var(--border-100)] bg-transparent px-4 text-xs font-medium tracking-[-0.01em] text-[var(--fg-100)] backdrop-blur-md transition-all duration-150 select-none hover:border-[var(--accent-100)] hover:bg-[rgba(255,94,31,0.06)] hover:text-[var(--accent-100)] active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-100)] whitespace-nowrap"
+                      >
+                        <Download className="h-3.5 w-3.5" />
+                        Download
+                      </a>
+                    </div>
                     {!isReadOnly ? (
-                      <>
+                      <div className="flex flex-wrap items-center gap-2">
                         {cert.status !== "verified" && (
                           <CfButton
                             size="sm"
@@ -329,7 +579,7 @@ export default function CertificatesPage() {
                             Reject
                           </CfButton>
                         )}
-                      </>
+                      </div>
                     ) : (
                       <CfStatusBadge tone="neutral">Read-Only Auditor</CfStatusBadge>
                     )}
@@ -341,13 +591,13 @@ export default function CertificatesPage() {
         </div>
       )}
 
-      {/* Upload & OCR Preview Modal */}
+      {/* Upload & Extraction Preview Modal */}
       <Modal
         open={modalOpen}
-        onClose={() => setModalOpen(false)}
+        onClose={closeUploadModal}
         eyebrow="AI OCR Intake"
         title="Upload Supplier Certificate"
-        description="Attach a PDF/image and preview the extracted fields stored with its SHA-256 integrity hash."
+        description="Attach a PDF, image, CSV, or XLSX file to extract fields and seal with its SHA-256 integrity hash."
         maxWidth="max-w-2xl"
       >
         <form onSubmit={handleUpload} className="space-y-4">
@@ -449,7 +699,7 @@ export default function CertificatesPage() {
               />
             </div>
             <div>
-              <FieldLabel htmlFor="c-file">Source File (PDF / PNG / CSV)</FieldLabel>
+              <FieldLabel htmlFor="c-file">Source File (PDF / PNG / JPG / CSV / XLSX)</FieldLabel>
               <input
                 id="c-file"
                 type="file"
@@ -474,15 +724,67 @@ export default function CertificatesPage() {
           </div>
 
           {/* Live parsed field preview */}
-          <div className="rounded-sm border border-dashed border-[var(--border-200)] bg-[var(--bg-content)] p-4">
-            <div className="flex items-center justify-between gap-2 text-xs font-medium text-[var(--accent-muted)]">
+          <div className="rounded-sm border border-dashed border-[var(--border-200)] bg-[var(--bg-content)] p-4 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-medium text-[var(--accent-muted)]">
               <span className="inline-flex items-center gap-1.5">
-                <ScanLine className="h-3.5 w-3.5" />
-                Live AI OCR Field Preview
+                {extracting ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <ScanLine className="h-3.5 w-3.5" />
+                )}
+                {extracting ? "Extracting fields from file..." : "Live Extraction Preview"}
               </span>
-              <span className="text-[var(--status-emerald)]">Confidence: 96%</span>
+              <div className="flex flex-wrap items-center gap-2">
+                {extractPreview?.engine && (
+                  <span className="rounded-full border border-dashed border-[var(--border-100)] bg-[var(--bg-200)] px-2 py-0.5 font-mono text-[10px] font-normal text-[var(--fg-300)]">
+                    {extractPreview.engine}
+                  </span>
+                )}
+                {previewConfidencePct !== null ? (
+                  <span className="font-mono tabular-nums text-[var(--status-emerald)]">
+                    Confidence: {previewConfidencePct}%
+                  </span>
+                ) : (
+                  <span className="font-mono text-[11px] font-normal text-[var(--fg-300)]">
+                    {selectedFile ? "Pending review" : "Manual entry"}
+                  </span>
+                )}
+              </div>
             </div>
-            <pre className="mt-2.5 overflow-x-auto font-mono text-[11px] leading-relaxed text-[var(--fg-100)]">
+
+            {extractPreview?.warnings && extractPreview.warnings.length > 0 && (
+              <div className="space-y-1 rounded-sm border border-dashed border-[var(--status-amber)]/45 bg-[var(--status-amber)]/10 px-3 py-2 text-xs text-[var(--fg-100)]">
+                {extractPreview.warnings.map((warning, idx) => (
+                  <p key={`${warning}-${idx}`} className="flex items-start gap-2">
+                    <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--status-amber)]" />
+                    <span>{warning}</span>
+                  </p>
+                ))}
+              </div>
+            )}
+
+            {extractPreview?.utilityMetrics && (
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="inline-flex items-center gap-1.5 rounded-sm border border-dashed border-[var(--border-100)] bg-[var(--bg-200)] px-2.5 py-1 font-mono text-[11px] tabular-nums text-[var(--fg-100)]">
+                  <Droplets className="h-3 w-3 shrink-0 text-[var(--status-blue)]" />
+                  {extractPreview.utilityMetrics.waterLitersPerUnit.toFixed(1)} L/unit
+                </span>
+                <span className="inline-flex items-center gap-1.5 rounded-sm border border-dashed border-[var(--border-100)] bg-[var(--bg-200)] px-2.5 py-1 font-mono text-[11px] tabular-nums text-[var(--fg-100)]">
+                  <Zap className="h-3 w-3 shrink-0 text-[var(--status-amber)]" />
+                  {extractPreview.utilityMetrics.energyKwhPerUnit.toFixed(2)} kWh/unit
+                </span>
+                <span className="inline-flex items-center gap-1.5 rounded-sm border border-dashed border-[var(--border-100)] bg-[var(--bg-200)] px-2.5 py-1 font-mono text-[11px] tabular-nums text-[var(--fg-100)]">
+                  <Leaf className="h-3 w-3 shrink-0 text-[var(--status-emerald)]" />
+                  {extractPreview.utilityMetrics.estimatedCo2eKgPerUnit.toFixed(2)} kg CO₂e/unit
+                </span>
+                <span className="inline-flex items-center gap-1.5 rounded-sm border border-dashed border-[var(--border-100)] bg-[var(--bg-200)] px-2.5 py-1 font-mono text-[11px] tabular-nums text-[var(--fg-100)]">
+                  <Recycle className="h-3 w-3 shrink-0 text-[var(--fg-300)]" />
+                  {extractPreview.utilityMetrics.recycledWaterPercent.toFixed(0)}% recycled
+                </span>
+              </div>
+            )}
+
+            <pre className="overflow-x-auto font-mono text-[11px] leading-relaxed text-[var(--fg-100)]">
 {JSON.stringify(
   {
     standard,
@@ -491,6 +793,8 @@ export default function CertificatesPage() {
     issuer,
     validUntil,
     fileName,
+    ...(selectedFile ? { fileSizeBytes: selectedFile.size } : {}),
+    ...(extractPreview?.engine ? { extractionEngine: extractPreview.engine } : {}),
   },
   null,
   2
@@ -499,7 +803,7 @@ export default function CertificatesPage() {
           </div>
 
           <div className="flex justify-end gap-2 pt-2 border-t border-dashed border-[var(--border-100)]">
-            <CfButton type="button" variant="secondary" onClick={() => setModalOpen(false)}>
+            <CfButton type="button" variant="secondary" onClick={closeUploadModal}>
               Cancel
             </CfButton>
             <CfButton type="submit" disabled={submitting || !supplierId}>

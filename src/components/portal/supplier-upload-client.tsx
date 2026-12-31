@@ -7,6 +7,7 @@ import {
   ArrowLeft,
   ArrowRight,
   Copy,
+  Download,
   FileCheck2,
   FileText,
   Globe2,
@@ -50,6 +51,8 @@ interface UploadReceipt {
   sha256: string;
   status: string;
   extracted: ExtractedCertData;
+  fileUrl?: string;
+  extractionEngine?: string;
   duplicate?: boolean;
 }
 
@@ -100,6 +103,9 @@ const COPY = {
     demoBtn: "Use Quick Demo PDF Payload",
     demoBadge: "Instant test file attached",
     removeFile: "Remove",
+    extractingNote: "Reading document fields automatically...",
+    extractedPreviewLabel: "Auto-detected preview",
+    extractUnavailable: "Auto-detection unavailable — you can still enter fields manually and submit.",
     submitBtn: "Verify & Submit Certificate",
     submitting: "Hashing & extracting...",
     errNoFile: "Please attach a certificate file or click 'Use Quick Demo PDF Payload'.",
@@ -127,6 +133,7 @@ const COPY = {
     receiptHash: "SHA-256 Integrity Digest",
     copyHash: "Copy hash",
     copied: "Copied",
+    downloadSealedCopy: "Download sealed copy",
     uploadAnother: "Upload another document",
     viewPassport: "View live EU passport",
     securityNote:
@@ -156,6 +163,9 @@ const COPY = {
     demoBtn: "দ্রুত ডেমো PDF ব্যবহার করুন",
     demoBadge: "পরীক্ষামূলক PDF সংযুক্ত হয়েছে",
     removeFile: "সরান",
+    extractingNote: "ডকুমেন্টের তথ্য স্বয়ংক্রিয়ভাবে বিশ্লেষণ হচ্ছে...",
+    extractedPreviewLabel: "স্বয়ংক্রিয়ভাবে শনাক্তকৃত তথ্য",
+    extractUnavailable: "স্বয়ংক্রিয় শনাক্তকরণ পাওয়া যায়নি — আপনি নিজে তথ্য লিখে জমা দিতে পারেন।",
     submitBtn: "যাচাই করে জমা দিন",
     submitting: "হ্যাশ ও AI যাচাই চলছে...",
     errNoFile: "অনুগ্রহ করে একটি ফাইল আপলোড করুন অথবা 'দ্রুত ডেমো PDF ব্যবহার করুন' বাটনে চাপ দিন।",
@@ -183,6 +193,7 @@ const COPY = {
     receiptHash: "SHA-256 ইন্টিগ্রিটি হ্যাশ",
     copyHash: "হ্যাশ কপি করুন",
     copied: "কপি হয়েছে",
+    downloadSealedCopy: "সিলকৃত কপি ডাউনলোড করুন",
     uploadAnother: "আরেকটি সার্টিফিকেট আপলোড করুন",
     viewPassport: "লাইভ EU পাসপোর্ট দেখুন",
     securityNote:
@@ -297,6 +308,14 @@ export function SupplierUploadClient({ token }: { token: string }) {
   const [file, setFile] = useState<File | null>(null);
   const [isDemoFile, setIsDemoFile] = useState(false);
   const [dragActive, setDragActive] = useState(false);
+  const [extracting, setExtracting] = useState(false);
+  const [extractHint, setExtractHint] = useState<{
+    engine?: string;
+    confidence?: number;
+    certNumber?: string;
+    validUntil?: string;
+    warning?: string;
+  } | null>(null);
 
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -305,6 +324,8 @@ export function SupplierUploadClient({ token }: { token: string }) {
   const [idempotencyKey, setIdempotencyKey] = useState<string>(() => generateIdempotencyKey());
 
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const defaultExpiryRef = useRef<string>(validUntil);
+  const extractSeqRef = useRef(0);
 
   useEffect(() => {
     let cancelled = false;
@@ -338,6 +359,92 @@ export function SupplierUploadClient({ token }: { token: string }) {
     };
   }, [token]);
 
+  const runBackgroundExtract = useCallback(
+    async (incoming: File) => {
+      extractSeqRef.current += 1;
+      const reqSeq = extractSeqRef.current;
+      setExtracting(true);
+      setExtractHint(null);
+
+      try {
+        const formData = new FormData();
+        formData.append("file", incoming);
+        formData.append("uploadToken", token);
+        formData.append("standard", standard);
+
+        const res = await fetch("/api/certificates/extract", {
+          method: "POST",
+          body: formData,
+        });
+        const data = (await res.json().catch(() => ({}))) as Record<string, unknown>;
+        if (reqSeq !== extractSeqRef.current) return;
+
+        if (!res.ok) {
+          setExtractHint({ warning: t.extractUnavailable });
+          return;
+        }
+
+        const extractedObj = (
+          data.extracted && typeof data.extracted === "object" ? data.extracted : data
+        ) as Record<string, unknown>;
+
+        const detectedCertNo =
+          typeof extractedObj.certNumber === "string" && extractedObj.certNumber.trim()
+            ? extractedObj.certNumber.trim()
+            : undefined;
+        const detectedValidUntil =
+          typeof extractedObj.validUntil === "string" &&
+          /^\d{4}-\d{2}-\d{2}/.test(extractedObj.validUntil.trim())
+            ? extractedObj.validUntil.trim().slice(0, 10)
+            : undefined;
+        const engine =
+          typeof extractedObj.extractionEngine === "string"
+            ? extractedObj.extractionEngine
+            : typeof data.extractionEngine === "string"
+              ? data.extractionEngine
+              : typeof data.engine === "string"
+                ? data.engine
+                : undefined;
+        const confidence =
+          typeof extractedObj.confidence === "number"
+            ? extractedObj.confidence
+            : typeof data.confidence === "number"
+              ? data.confidence
+              : undefined;
+
+        if (detectedCertNo) {
+          setCertNumber((prev) => (prev.trim() ? prev : detectedCertNo));
+        }
+        if (detectedValidUntil) {
+          setValidUntil((prev) =>
+            !prev || prev === defaultExpiryRef.current ? detectedValidUntil : prev
+          );
+        }
+
+        const warnings = [
+          ...(Array.isArray(extractedObj.warnings) ? extractedObj.warnings : []),
+          ...(Array.isArray(data.warnings) ? data.warnings : []),
+        ].filter((w): w is string => typeof w === "string" && w.trim().length > 0);
+
+        setExtractHint({
+          engine,
+          confidence,
+          certNumber: detectedCertNo,
+          validUntil: detectedValidUntil,
+          warning: warnings[0],
+        });
+      } catch {
+        if (reqSeq !== extractSeqRef.current) return;
+        setExtractHint({ warning: t.extractUnavailable });
+      } finally {
+        if (reqSeq === extractSeqRef.current) {
+          setExtracting(false);
+        }
+      }
+    },
+    [standard, t.extractUnavailable, token]
+  );
+
   const acceptFile = useCallback(
     (incoming: File | null, demo = false) => {
       setErrorMsg(null);
@@ -360,8 +467,9 @@ export function SupplierUploadClient({ token }: { token: string }) {
       }
       setFile(incoming);
       setIsDemoFile(demo);
+      void runBackgroundExtract(incoming);
     },
-    [t.errTooBig, t.errUnsupported]
+    [runBackgroundExtract, t.errTooBig, t.errUnsupported]
   );
 
   const handleUseDemoFile = () => {
@@ -422,6 +530,16 @@ export function SupplierUploadClient({ token }: { token: string }) {
         cert.extracted ??
         {}) as Partial<ExtractedCertData>;
 
+      const receiptFileUrl =
+        (typeof apiReceipt?.fileUrl === "string" && apiReceipt.fileUrl) ||
+        (typeof cert.fileUrl === "string" && cert.fileUrl) ||
+        undefined;
+      const extractionEngine =
+        (typeof extractedRaw.extractionEngine === "string" && extractedRaw.extractionEngine) ||
+        (typeof apiReceipt?.extractionEngine === "string" && apiReceipt.extractionEngine) ||
+        (typeof cert.extractionEngine === "string" && cert.extractionEngine) ||
+        undefined;
+
       const receiptPayload: UploadReceipt = {
         id:
           (typeof cert.id === "string" && cert.id) ||
@@ -471,7 +589,10 @@ export function SupplierUploadClient({ token }: { token: string }) {
               : "Submitted via zero-login supplier portal"),
           confidence:
             typeof extractedRaw.confidence === "number" ? extractedRaw.confidence : 0.94,
+          extractionEngine: extractedRaw.extractionEngine,
         },
+        fileUrl: receiptFileUrl,
+        extractionEngine,
         duplicate: Boolean(data.duplicate || data.idempotentReplay),
       };
 
@@ -494,6 +615,9 @@ export function SupplierUploadClient({ token }: { token: string }) {
   };
 
   const resetForAnother = () => {
+    extractSeqRef.current += 1;
+    setExtracting(false);
+    setExtractHint(null);
     setReceipt(null);
     setFile(null);
     setIsDemoFile(false);
@@ -710,8 +834,15 @@ export function SupplierUploadClient({ token }: { token: string }) {
                     <div className="text-xs font-medium text-[var(--fg-300)]">
                       {t.receiptConfidence}
                     </div>
-                    <div className="mt-1 font-mono text-sm font-medium text-emerald-500 tabular-nums">
-                      {(receipt.extracted.confidence * 100).toFixed(1)}%
+                    <div className="mt-1 flex flex-wrap items-center gap-2">
+                      <span className="font-mono text-sm font-medium text-[var(--status-emerald)] tabular-nums">
+                        {(receipt.extracted.confidence * 100).toFixed(1)}%
+                      </span>
+                      {(receipt.extractionEngine || receipt.extracted.extractionEngine) && (
+                        <span className="rounded-full border border-dashed border-[var(--border-100)] bg-[var(--bg-200)] px-2 py-0.5 font-mono text-[10px] text-[var(--fg-300)]">
+                          {receipt.extractionEngine || receipt.extracted.extractionEngine}
+                        </span>
+                      )}
                     </div>
                   </div>
                 </div>
@@ -749,6 +880,20 @@ export function SupplierUploadClient({ token }: { token: string }) {
                     <UploadCloud className="h-4 w-4" />
                     {t.uploadAnother}
                   </CfButton>
+                  {receipt.fileUrl && /^(\/(?!\/)|https?:\/\/)/i.test(receipt.fileUrl) && (
+                    <a
+                      href={
+                        receipt.fileUrl.includes("?")
+                          ? `${receipt.fileUrl}&download=1`
+                          : `${receipt.fileUrl}?download=1`
+                      }
+                      download={receipt.fileName || `${receipt.id}.pdf`}
+                      className="inline-flex h-[42px] items-center justify-center gap-2 rounded-full border border-[var(--border-100)] bg-transparent px-5 text-sm font-medium tracking-[-0.01em] text-[var(--fg-100)] backdrop-blur-md transition-all duration-150 select-none hover:border-[var(--accent-100)] hover:bg-[rgba(255,94,31,0.06)] hover:text-[var(--accent-100)] active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-100)] whitespace-nowrap"
+                    >
+                      <Download className="h-4 w-4" />
+                      {t.downloadSealedCopy}
+                    </a>
+                  )}
                   <CfLinkButton href="/passport/TR-2027-DNM-884" variant="secondary" size="md">
                     <FileCheck2 className="h-4 w-4" />
                     {t.viewPassport}
@@ -930,6 +1075,9 @@ export function SupplierUploadClient({ token }: { token: string }) {
                             type="button"
                             onClick={(e) => {
                               e.stopPropagation();
+                              extractSeqRef.current += 1;
+                              setExtracting(false);
+                              setExtractHint(null);
                               setFile(null);
                               setIsDemoFile(false);
                               if (fileInputRef.current) fileInputRef.current.value = "";
@@ -940,6 +1088,47 @@ export function SupplierUploadClient({ token }: { token: string }) {
                             <X className="h-3.5 w-3.5" />
                           </button>
                         </div>
+                        {(extracting || extractHint) && (
+                          <div className="mt-2.5 border-t border-dashed border-[var(--border-100)] pt-2.5 text-[11px] font-mono">
+                            {extracting ? (
+                              <span className="inline-flex items-center gap-1.5 text-[var(--fg-300)]">
+                                <Loader2 className="h-3 w-3 animate-spin text-[var(--accent-100)]" />
+                                {t.extractingNote}
+                              </span>
+                            ) : extractHint ? (
+                              <div className="space-y-1">
+                                <div className="flex flex-wrap items-center gap-2 text-[var(--fg-300)]">
+                                  {(extractHint.certNumber || extractHint.validUntil) && (
+                                    <span className="text-[var(--status-emerald)]">
+                                      {t.extractedPreviewLabel}
+                                    </span>
+                                  )}
+                                  {extractHint.engine && (
+                                    <span className="rounded-full border border-dashed border-[var(--border-100)] bg-[var(--bg-100)] px-2 py-0.5 text-[10px] text-[var(--fg-300)]">
+                                      {extractHint.engine}
+                                    </span>
+                                  )}
+                                  {typeof extractHint.confidence === "number" && (
+                                    <span className="tabular-nums text-[var(--status-emerald)]">
+                                      {Math.round(extractHint.confidence * 100)}%
+                                    </span>
+                                  )}
+                                </div>
+                                {(extractHint.certNumber || extractHint.validUntil) && (
+                                  <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[var(--fg-100)] tabular-nums">
+                                    {extractHint.certNumber && <span>#{extractHint.certNumber}</span>}
+                                    {extractHint.validUntil && (
+                                      <span>{formatDate(extractHint.validUntil)}</span>
+                                    )}
+                                  </div>
+                                )}
+                                {extractHint.warning && (
+                                  <p className="text-[var(--status-amber)]">{extractHint.warning}</p>
+                                )}
+                              </div>
+                            ) : null}
+                          </div>
+                        )}
                       </div>
                     ) : (
                       <>

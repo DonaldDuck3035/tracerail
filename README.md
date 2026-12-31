@@ -108,7 +108,7 @@ npm run lint
 npm run build
 ```
 
-Data persists locally to `.local-db/tracerail-db.json` (gitignored) and automatically seeds **Apex Knitwear Ltd.** on first run.
+Data persists locally to SQLite at `.local-db/tracerail.sqlite` (gitignored) with uploaded certificate binaries stored in `.local-db/blobs/` (automatically seeding **Apex Knitwear Ltd.** on first run).
 
 ---
 
@@ -136,8 +136,14 @@ node scripts/push-to-github.mjs --repo DonaldDuck3035/tracerail --branch main --
    - `TRACERAIL_WEBHOOK_SECRET` — 32+ random bytes
    - `TRACERAIL_ENV` — `production` (or `preview`)
    - `NEXT_PUBLIC_APP_URL` — canonical deployed URL (used for SEO metadata, QR codes, and WhatsApp links)
-   - `RESEND_API_KEY` *(optional)* — defaults to simulated log console
+   - `DATABASE_URL` / `DATABASE_URL_POOLED` *(optional)* — Neon / PostgreSQL connection string for durable RLS-enforced storage (falls back to SQLite)
+   - `TRACERAIL_SQLITE_PATH` *(optional)* — override local SQLite file path
+   - `BLOB_READ_WRITE_TOKEN` *(optional)* — Vercel Blob read/write token for durable certificate binary storage (falls back to local disk)
+   - `TRACERAIL_BLOB_DIR` *(optional)* — override local certificate blob directory
+   - `TRACERAIL_FILE_SIGNING_SECRET` *(optional)* — dedicated HMAC secret for signed certificate download URLs (falls back to `TRACERAIL_JWT_SECRET`)
+   - `AI_GATEWAY_API_KEY` / `GOOGLE_GENERATIVE_AI_API_KEY` / `OPENAI_API_KEY` *(optional)* — enables multimodal AI vision OCR (falls back to local PDF text & CSV/XLSX telemetry parser)
+   - `RESEND_API_KEY` *(optional)* — transactional email via Resend (falls back to persistent `email_outbox` table)
    - `EMAIL_FROM` *(optional)* — e.g. `compliance@tracerail.bd`
-3. Deploy. Check `/api/health` and `/status` to confirm `status: "ok"`.
+3. Deploy. Check `/api/health` and `/status` to confirm `status: "ok"` and active `capabilities`.
 
-> **Serverless storage note:** On Vercel (`VERCEL=1`), the demo JSON store writes to `/tmp/tracerail-db.json` (`storageMode: "tmp_serverless"`), which is ephemeral across cold starts. Connect a managed database (e.g., Postgres/Neon) for durable production tenancy.
+> **Serverless storage note:** On Vercel (`VERCEL=1`), when `DATABASE_URL` / `BLOB_READ_WRITE_TOKEN` are unset, the SQLite database writes to `/tmp/tracerail.sqlite` (`storageMode: "sqlite_tmp"`) and blobs write to `/tmp/tracerail-blobs`, which are ephemeral across cold starts. Connect PostgreSQL (e.g., Neon) and Vercel Blob for durable production tenancy.

@@ -1,7 +1,7 @@
 import crypto from "crypto";
 import { NextResponse, type NextRequest } from "next/server";
 import { requireAuth } from "@/lib/auth";
-import { appendAuditLog, makeId, readDb, withOrgScope, writeDb } from "@/lib/db";
+import { appendAuditLog, makeId, withDbTransaction, withOrgScope } from "@/lib/db";
 import { getClientIp, sanitizeText, verifySameOrigin } from "@/lib/security";
 import type { Supplier, SupplierTier } from "@/lib/types";
 import { buildWhatsAppChaseUrl, getAppUrl } from "@/lib/utils";
@@ -38,7 +38,7 @@ export async function GET(req: NextRequest) {
   const auth = await requireAuth(req);
   if ("error" in auth) return auth.error;
 
-  const scope = withOrgScope(auth.session.orgId);
+  const scope = await withOrgScope(auth.session.orgId);
   const suppliers = scope.suppliers.map((sup) => {
     const count = scope.certificates.filter((c) => c.supplierId === sup.id).length;
     return enrichSupplier(sup, count);
@@ -80,63 +80,73 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  const db = readDb();
-  const org = db.organizations.find(
-    (o) => o.id === auth.session.orgId && !o.deletedAt
-  );
-  if (!org) {
+  const ip = getClientIp(req);
+  const outcome = await withDbTransaction((db) => {
+    const org = db.organizations.find(
+      (o) => o.id === auth.session.orgId && !o.deletedAt
+    );
+    if (!org) {
+      return { kind: "no_org" as const };
+    }
+
+    const activeCount = db.suppliers.filter(
+      (s) => s.orgId === org.id && !s.deletedAt
+    ).length;
+    if (activeCount >= org.quotas.supplierLimit) {
+      return { kind: "limit" as const, limit: org.quotas.supplierLimit };
+    }
+
+    const slugPart = name
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-+|-+$/g, "")
+      .slice(0, 18);
+    const uploadToken = `${slugPart || "mill"}-${crypto.randomBytes(4).toString("hex")}`;
+
+    const supplier: Supplier = {
+      id: makeId("sup"),
+      orgId: org.id,
+      name,
+      banglaName,
+      tier,
+      city,
+      contactName,
+      whatsappNumber,
+      uploadToken,
+      status: "invited",
+      createdAt: new Date().toISOString(),
+    };
+
+    db.suppliers.unshift(supplier);
+    appendAuditLog(db, {
+      orgId: org.id,
+      actorId: auth.session.userId,
+      actorEmail: auth.session.email,
+      actorRole: auth.session.role,
+      action: "supplier.created",
+      targetType: "supplier",
+      targetId: supplier.id,
+      summary: `Added supplier ${supplier.name} (${supplier.tier}) with zero-login upload token`,
+      ip,
+    });
+
+    return { kind: "ok" as const, supplier };
+  });
+
+  if (outcome.kind === "no_org") {
     return NextResponse.json({ error: "Organization not found" }, { status: 404 });
   }
-
-  const activeCount = db.suppliers.filter(
-    (s) => s.orgId === org.id && !s.deletedAt
-  ).length;
-  if (activeCount >= org.quotas.supplierLimit) {
+  if (outcome.kind === "limit") {
     return NextResponse.json(
       {
-        error: `Supplier limit reached (${org.quotas.supplierLimit}). Upgrade your plan to onboard more mills.`,
+        error: `Supplier limit reached (${outcome.limit}). Upgrade your plan to onboard more mills.`,
       },
       { status: 429 }
     );
   }
 
-  const slugPart = name
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "")
-    .slice(0, 18);
-  const uploadToken = `${slugPart || "mill"}-${crypto.randomBytes(4).toString("hex")}`;
-
-  const supplier: Supplier = {
-    id: makeId("sup"),
-    orgId: org.id,
-    name,
-    banglaName,
-    tier,
-    city,
-    contactName,
-    whatsappNumber,
-    uploadToken,
-    status: "invited",
-    createdAt: new Date().toISOString(),
-  };
-
-  db.suppliers.unshift(supplier);
-  appendAuditLog(db, {
-    orgId: org.id,
-    actorId: auth.session.userId,
-    actorEmail: auth.session.email,
-    actorRole: auth.session.role,
-    action: "supplier.created",
-    targetType: "supplier",
-    targetId: supplier.id,
-    summary: `Added supplier ${supplier.name} (${supplier.tier}) with zero-login upload token`,
-    ip: getClientIp(req),
-  });
-  writeDb(db);
-
   return NextResponse.json(
-    { supplier: enrichSupplier(supplier, 0) },
+    { supplier: enrichSupplier(outcome.supplier, 0) },
     { status: 201 }
   );
 }

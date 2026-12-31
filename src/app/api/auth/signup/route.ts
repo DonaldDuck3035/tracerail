@@ -3,20 +3,24 @@ import { NextResponse, type NextRequest } from "next/server";
 import { attachSessionCookie, hashPassword, signSessionToken } from "@/lib/auth";
 import {
   appendAuditLog,
+  createEmailVerificationToken,
   makeId,
   pushNotification,
-  readDb,
+  recordOutboxEmail,
   toSafeUser,
-  writeDb,
+  withDbTransaction,
 } from "@/lib/db";
+import { sendEmailVerificationEmail } from "@/lib/email";
 import {
   checkRateLimit,
   getClientIp,
   isValidEmail,
   sanitizeText,
+  sha256Hex,
   verifySameOrigin,
 } from "@/lib/security";
 import type { Organization, Supplier, User } from "@/lib/types";
+import { getAppUrl } from "@/lib/utils";
 
 function slugify(value: string): string {
   return (
@@ -27,6 +31,8 @@ function slugify(value: string): string {
       .slice(0, 48) || "factory"
   );
 }
+
+const EMAIL_VERIFY_TTL_MS = 24 * 60 * 60 * 1000;
 
 export async function POST(req: NextRequest) {
   if (!verifySameOrigin(req)) {
@@ -72,100 +78,141 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Factory or organization name is required" }, { status: 400 });
   }
 
-  const db = readDb();
-  const existingUser = db.users.find((u) => u.email.toLowerCase() === email && !u.deletedAt);
-  if (existingUser) {
+  const passwordHash = hashPassword(password);
+
+  const outcome = await withDbTransaction((db) => {
+    const existingUser = db.users.find((u) => u.email.toLowerCase() === email && !u.deletedAt);
+    if (existingUser) {
+      return { kind: "conflict" as const };
+    }
+
+    const now = new Date().toISOString();
+    const trialEndsAt = new Date(Date.now() + 14 * 86_400_000).toISOString();
+    const orgId = makeId("org");
+    const userId = makeId("usr");
+    const slugBase = slugify(orgName);
+    const slug = db.organizations.some((o) => o.slug === slugBase)
+      ? `${slugBase}-${crypto.randomBytes(2).toString("hex")}`
+      : slugBase;
+
+    const org: Organization = {
+      id: orgId,
+      name: orgName,
+      slug,
+      city,
+      country: "Bangladesh",
+      bgmeaId,
+      plan: "pilot",
+      billingMode: "test",
+      subscriptionStatus: "trialing",
+      trialEndsAt,
+      validUntil: trialEndsAt,
+      quotas: {
+        ocrScansUsed: 0,
+        ocrScansLimit: 100,
+        whatsappChasesUsed: 0,
+        whatsappChasesLimit: 100,
+        supplierLimit: 10,
+      },
+      createdAt: now,
+      updatedAt: now,
+    };
+
+    const user: User = {
+      id: userId,
+      orgId,
+      name,
+      email,
+      passwordHash,
+      role: "owner",
+      title: "Account Owner",
+      emailVerified: false,
+      createdAt: now,
+      lastLoginAt: now,
+    };
+
+    const sampleSupplier: Supplier = {
+      id: makeId("sup"),
+      orgId,
+      name: "Sample Dyeing Partner Ltd.",
+      banglaName: "নমুনা ডাইং পার্টনার লিঃ",
+      tier: "tier_2_dyeing",
+      city,
+      contactName: "Factory Compliance Desk",
+      whatsappNumber: "+8801700000000",
+      uploadToken: `${slug.slice(0, 12)}-${crypto.randomBytes(4).toString("hex")}`,
+      status: "invited",
+      createdAt: now,
+    };
+
+    db.organizations.push(org);
+    db.users.push(user);
+    db.suppliers.push(sampleSupplier);
+
+    pushNotification(db, {
+      orgId,
+      channel: "in_app",
+      severity: "info",
+      title: "Welcome to TraceRail",
+      body: `Your 14-day pilot workspace for ${orgName} is ready. Share your sample supplier link to collect your first certificate.`,
+      href: "/dashboard/suppliers",
+    });
+
+    appendAuditLog(db, {
+      orgId,
+      actorId: userId,
+      actorEmail: email,
+      actorRole: "owner",
+      action: "auth.signup",
+      targetType: "organization",
+      targetId: orgId,
+      summary: `Created workspace ${orgName} (${bgmeaId}) on Pilot trial`,
+      ip,
+    });
+
+    return { kind: "ok" as const, user, org };
+  });
+
+  if (outcome.kind === "conflict") {
     return NextResponse.json(
       { error: "An account with this email already exists" },
       { status: 409 }
     );
   }
 
-  const now = new Date().toISOString();
-  const trialEndsAt = new Date(Date.now() + 14 * 86_400_000).toISOString();
-  const orgId = makeId("org");
-  const userId = makeId("usr");
-  const slugBase = slugify(orgName);
-  const slug = db.organizations.some((o) => o.slug === slugBase)
-    ? `${slugBase}-${crypto.randomBytes(2).toString("hex")}`
-    : slugBase;
+  const { user, org } = outcome;
 
-  const org: Organization = {
-    id: orgId,
-    name: orgName,
-    slug,
-    city,
-    country: "Bangladesh",
-    bgmeaId,
-    plan: "pilot",
-    billingMode: "test",
-    subscriptionStatus: "trialing",
-    trialEndsAt,
-    validUntil: trialEndsAt,
-    quotas: {
-      ocrScansUsed: 0,
-      ocrScansLimit: 100,
-      whatsappChasesUsed: 0,
-      whatsappChasesLimit: 100,
-      supplierLimit: 10,
-    },
-    createdAt: now,
-    updatedAt: now,
-  };
+  try {
+    const rawVerifyToken = crypto.randomBytes(24).toString("hex");
+    const verifyTokenHash = sha256Hex(rawVerifyToken);
+    const expiresAt = new Date(Date.now() + EMAIL_VERIFY_TTL_MS).toISOString();
+    await createEmailVerificationToken(user.id, verifyTokenHash, expiresAt);
 
-  const user: User = {
-    id: userId,
-    orgId,
-    name,
-    email,
-    passwordHash: hashPassword(password),
-    role: "owner",
-    title: "Account Owner",
-    emailVerified: false,
-    createdAt: now,
-    lastLoginAt: now,
-  };
-
-  const sampleSupplier: Supplier = {
-    id: makeId("sup"),
-    orgId,
-    name: "Sample Dyeing Partner Ltd.",
-    banglaName: "নমুনা ডাইং পার্টনার লিঃ",
-    tier: "tier_2_dyeing",
-    city,
-    contactName: "Factory Compliance Desk",
-    whatsappNumber: "+8801700000000",
-    uploadToken: `${slug.slice(0, 12)}-${crypto.randomBytes(4).toString("hex")}`,
-    status: "invited",
-    createdAt: now,
-  };
-
-  db.organizations.push(org);
-  db.users.push(user);
-  db.suppliers.push(sampleSupplier);
-
-  pushNotification(db, {
-    orgId,
-    channel: "in_app",
-    severity: "info",
-    title: "Welcome to TraceRail",
-    body: `Your 14-day pilot workspace for ${orgName} is ready. Share your sample supplier link to collect your first certificate.`,
-    href: "/dashboard/suppliers",
-  });
-
-  appendAuditLog(db, {
-    orgId,
-    actorId: userId,
-    actorEmail: email,
-    actorRole: "owner",
-    action: "auth.signup",
-    targetType: "organization",
-    targetId: orgId,
-    summary: `Created workspace ${orgName} (${bgmeaId}) on Pilot trial`,
-    ip,
-  });
-
-  writeDb(db);
+    const verifyUrl = `${getAppUrl()}/api/auth/verify-email?token=${encodeURIComponent(rawVerifyToken)}`;
+    const emailResult = await sendEmailVerificationEmail({
+      toEmail: user.email,
+      userName: user.name,
+      orgName: org.name,
+      verifyUrl,
+    });
+    await recordOutboxEmail({
+      orgId: org.id,
+      toEmail: emailResult.toEmail,
+      subject: emailResult.subject,
+      template: emailResult.template,
+      htmlBody: emailResult.htmlBody,
+      textBody: emailResult.textBody,
+      provider: emailResult.provider,
+      providerMessageId: emailResult.messageId,
+      previewUrl: emailResult.previewUrl,
+      status: emailResult.status,
+    });
+  } catch (err) {
+    console.warn(
+      "[TraceRail Signup] Failed to dispatch verification email:",
+      err instanceof Error ? err.message : "unknown error"
+    );
+  }
 
   const token = await signSessionToken({
     userId: user.id,

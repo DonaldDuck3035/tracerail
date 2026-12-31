@@ -188,8 +188,12 @@ export default function PassportsPage() {
                 <div className="flex flex-col gap-5 sm:flex-row">
                   {/* Inline SVG QR */}
                   <div className="flex flex-col items-center gap-2 shrink-0">
-                    <QrMatrixSvg value={publicUrl} size={132} />
-                    <span className="font-mono text-[10px] tracking-[0.06em] text-[var(--fg-300)]">
+                    <QrMatrixSvg
+                      value={publicUrl}
+                      size={132}
+                      className="border border-[var(--border-100)]"
+                    />
+                    <span className="font-mono text-[10px] tracking-[0.06em] text-[var(--fg-300)] tabular-nums">
                       {p.id}
                     </span>
                   </div>
@@ -266,7 +270,7 @@ export default function PassportsPage() {
                     href={`/passport/${p.id}`}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex h-[34px] items-center gap-1.5 rounded-full bg-[var(--accent-100)] px-4 text-xs font-medium text-[#fffbf5] hover:bg-[var(--accent-200)] transition-colors"
+                    className="inline-flex h-[34px] items-center gap-2 rounded-full bg-[var(--accent-100)] px-4 text-xs font-medium tracking-[-0.01em] text-[#fffbf5] transition-all duration-150 select-none hover:bg-[var(--accent-200)] active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-100)] whitespace-nowrap"
                   >
                     Open Public Viewer
                     <ExternalLink className="h-3.5 w-3.5" />
@@ -284,6 +288,14 @@ export default function PassportsPage() {
                       </>
                     )}
                   </CfButton>
+                  <a
+                    href={`/api/passports/${encodeURIComponent(p.id)}/qr?mode=label&download=1`}
+                    download={`${p.id}-espr-qr.svg`}
+                    className="inline-flex h-[34px] items-center justify-center gap-2 rounded-full border border-[var(--border-100)] bg-transparent px-4 text-xs font-medium tracking-[-0.01em] text-[var(--fg-100)] backdrop-blur-md transition-all duration-150 select-none hover:border-[var(--accent-100)] hover:bg-[rgba(255,94,31,0.06)] hover:text-[var(--accent-100)] active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-100)] whitespace-nowrap"
+                  >
+                    <QrCode className="h-3.5 w-3.5" />
+                    Download QR SVG
+                  </a>
                   <CfButton
                     variant="secondary"
                     size="sm"

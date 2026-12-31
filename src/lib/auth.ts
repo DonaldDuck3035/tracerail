@@ -108,7 +108,7 @@ export async function requireAuth(
     };
   }
 
-  const db = readDb();
+  const db = await readDb();
   const user = db.users.find(
     (u) => u.id === session.userId && u.orgId === session.orgId && !u.deletedAt
   );

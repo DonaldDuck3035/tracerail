@@ -6,6 +6,8 @@ import {
   AlertTriangle,
   Building2,
   Download,
+  ExternalLink,
+  MailCheck,
   Save,
   Trash2,
   UserPlus,
@@ -30,6 +32,10 @@ import {
 import { formatDate } from "@/lib/utils";
 import type { SafeUser, UserRole } from "@/lib/types";
 
+function isSafeHref(url: string): boolean {
+  return /^(\/(?!\/)|https?:\/\/)/i.test(url);
+}
+
 function unwrapTeam(payload: unknown): SafeUser[] {
   if (Array.isArray(payload)) return payload as SafeUser[];
   if (payload && typeof payload === "object") {
@@ -48,6 +54,8 @@ export default function SettingsPage() {
   const isAuditor = user?.role === "auditor";
 
   const [banner, setBanner] = useState<{ tone: "success" | "error" | "warning"; message: string } | null>(null);
+  const [previewLink, setPreviewLink] = useState<{ label: string; url: string } | null>(null);
+  const [sendingVerify, setSendingVerify] = useState(false);
 
   // Org editor (derived from auth org until edited)
   const [orgNameDraft, setOrgNameDraft] = useState<string | null>(null);
@@ -100,9 +108,76 @@ export default function SettingsPage() {
     return () => clearTimeout(id);
   }, [loadTeam]);
 
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const verified = new URLSearchParams(window.location.search).get("verified");
+    if (verified !== "1" && verified !== "error") return;
+    const id = setTimeout(() => {
+      if (verified === "1") {
+        setBanner({
+          tone: "success",
+          message: "Your email address has been verified.",
+        });
+        void refresh();
+        void loadTeam();
+      } else {
+        setBanner({
+          tone: "error",
+          message: "Email verification link is invalid or expired. Request a new link below.",
+        });
+      }
+    }, 0);
+    return () => clearTimeout(id);
+  }, [refresh, loadTeam]);
+
+  const handleRequestVerifyEmail = async () => {
+    setBanner(null);
+    setPreviewLink(null);
+    setSendingVerify(true);
+    try {
+      const res = await fetch("/api/auth/verify-email", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({}),
+      });
+      const data = (await res.json().catch(() => ({}))) as Record<string, unknown>;
+      if (!res.ok) {
+        setBanner({
+          tone: "error",
+          message: extractErrorMessage(data, "Failed to request verification email."),
+        });
+        return;
+      }
+      if (data.alreadyVerified) {
+        setBanner({ tone: "success", message: "Your email address is already verified." });
+        await refresh();
+        await loadTeam();
+        return;
+      }
+      setBanner({
+        tone: "success",
+        message:
+          typeof data.message === "string" && data.message.trim()
+            ? data.message
+            : "Verification email sent. Open the link to verify your account.",
+      });
+      if (typeof data.previewUrl === "string" && isSafeHref(data.previewUrl)) {
+        setPreviewLink({
+          label: "Local verification preview",
+          url: data.previewUrl,
+        });
+      }
+    } catch {
+      setBanner({ tone: "error", message: "Network error while requesting verification email." });
+    } finally {
+      setSendingVerify(false);
+    }
+  };
+
   const handleSaveOrg = async (e: React.FormEvent) => {
     e.preventDefault();
     setBanner(null);
+    setPreviewLink(null);
     setSavingOrg(true);
     try {
       const res = await fetch("/api/account", {
@@ -132,19 +207,22 @@ export default function SettingsPage() {
   const handleInvite = async (e: React.FormEvent) => {
     e.preventDefault();
     setBanner(null);
+    setPreviewLink(null);
     setInviting(true);
+    const invitedEmail = invEmail.trim();
+    const invitedRole = invRole;
     try {
       const res = await fetch("/api/team", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           name: invName.trim(),
-          email: invEmail.trim(),
+          email: invitedEmail,
           title: invTitle.trim(),
-          role: invRole,
+          role: invitedRole,
         }),
       });
-      const data = await res.json().catch(() => ({}));
+      const data = (await res.json().catch(() => ({}))) as Record<string, unknown>;
       if (!res.ok) {
         setBanner({ tone: "error", message: extractErrorMessage(data, "Failed to invite team member.") });
         return;
@@ -152,7 +230,16 @@ export default function SettingsPage() {
       setInviteOpen(false);
       setInvName("");
       setInvEmail("");
-      setBanner({ tone: "success", message: `Invited ${invEmail} with role ${invRole}.` });
+      setBanner({
+        tone: "success",
+        message: `Invited ${invitedEmail} with role ${invitedRole}.`,
+      });
+      if (typeof data.invitePreviewUrl === "string" && isSafeHref(data.invitePreviewUrl)) {
+        setPreviewLink({
+          label: `Invite activation preview for ${invitedEmail}`,
+          url: data.invitePreviewUrl,
+        });
+      }
       await loadTeam();
     } catch {
       setBanner({ tone: "error", message: "Network error while inviting member." });
@@ -163,6 +250,7 @@ export default function SettingsPage() {
 
   const handleRoleChange = async (member: SafeUser, nextRole: UserRole) => {
     setBanner(null);
+    setPreviewLink(null);
     setUpdatingRoleId(member.id);
     try {
       const res = await fetch("/api/team", {
@@ -186,6 +274,7 @@ export default function SettingsPage() {
 
   const handleExport = async () => {
     setBanner(null);
+    setPreviewLink(null);
     try {
       const res = await fetch("/api/account?export=json", { cache: "no-store" });
       if (!res.ok) {
@@ -211,6 +300,7 @@ export default function SettingsPage() {
   const handleDeleteWorkspace = async () => {
     if (confirmText !== "DELETE") return;
     setBanner(null);
+    setPreviewLink(null);
     setDeleting(true);
     try {
       const res = await fetch("/api/account", {
@@ -244,11 +334,35 @@ export default function SettingsPage() {
       {isAuditor && <ReadOnlyNotice />}
 
       {banner && (
-        <InlineBanner
-          tone={banner.tone}
-          message={banner.message}
-          onDismiss={() => setBanner(null)}
-        />
+        <div className="space-y-2">
+          <InlineBanner
+            tone={banner.tone}
+            message={banner.message}
+            onDismiss={() => {
+              setBanner(null);
+              setPreviewLink(null);
+            }}
+          />
+          {previewLink && (
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-sm border border-dashed border-[var(--border-200)] bg-[var(--bg-200)] px-4 py-2.5 text-xs">
+              <div className="min-w-0">
+                <p className="text-[var(--fg-300)]">{previewLink.label}</p>
+                <p className="mt-0.5 truncate font-mono text-[11px] text-[var(--fg-100)]">
+                  {previewLink.url}
+                </p>
+              </div>
+              <a
+                href={previewLink.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex h-[34px] shrink-0 items-center justify-center gap-2 rounded-full border border-[var(--border-100)] bg-transparent px-4 text-xs font-medium tracking-[-0.01em] text-[var(--accent-muted)] backdrop-blur-md transition-all duration-150 select-none hover:border-[var(--accent-100)] hover:bg-[rgba(255,94,31,0.06)] hover:text-[var(--accent-100)] active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-100)] whitespace-nowrap"
+              >
+                Open link
+                <ExternalLink className="h-3 w-3" />
+              </a>
+            </div>
+          )}
+        </div>
       )}
 
       {/* Organization Details */}
@@ -309,6 +423,30 @@ export default function SettingsPage() {
             </CfButton>
           </div>
         </form>
+
+        {user && (
+          <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-dashed border-[var(--border-100)] pt-4">
+            <div className="flex flex-wrap items-center gap-2.5 text-xs">
+              <span className="text-[var(--fg-300)]">Your email</span>
+              <span className="font-mono text-[var(--fg-100)]">{user.email}</span>
+              <CfStatusBadge tone={user.emailVerified ? "success" : "warning"} dot>
+                {user.emailVerified ? "Verified" : "Unverified"}
+              </CfStatusBadge>
+            </div>
+            {!user.emailVerified && (
+              <CfButton
+                type="button"
+                variant="secondary"
+                size="sm"
+                disabled={sendingVerify}
+                onClick={handleRequestVerifyEmail}
+              >
+                <MailCheck className="h-3.5 w-3.5" />
+                {sendingVerify ? "Sending..." : "Verify email"}
+              </CfButton>
+            )}
+          </div>
+        )}
       </SectionPanel>
 
       {/* RBAC Team Manager */}
@@ -352,7 +490,16 @@ export default function SettingsPage() {
                   <tr key={member.id}>
                     <td className="px-5 py-3">
                       <p className="font-medium text-[var(--fg-200)]">{member.name}</p>
-                      <p className="font-mono text-[11px] text-[var(--fg-300)]">{member.email}</p>
+                      <div className="mt-0.5 flex flex-wrap items-center gap-2">
+                        <p className="font-mono text-[11px] text-[var(--fg-300)]">{member.email}</p>
+                        <CfStatusBadge
+                          tone={member.emailVerified ? "success" : "warning"}
+                          dot
+                          className="px-2 py-0 text-[10px]"
+                        >
+                          {member.emailVerified ? "Verified" : "Unverified"}
+                        </CfStatusBadge>
+                      </div>
                     </td>
                     <td className="px-4 py-3 text-[var(--fg-100)]">{member.title}</td>
                     <td className="px-4 py-3">
